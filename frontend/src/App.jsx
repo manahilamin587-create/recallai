@@ -1,122 +1,77 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+const features = [
+  ['Grounded answers', 'Ask questions and get answers from your own PDFs, with page references.'],
+  ['Quizzes', 'Turn any document into MCQs, true/false and short-answer practice.'],
+  ['Flashcards', 'Generate, edit and mark difficult cards for faster revision.'],
+  ['Study library', 'Keep documents, notes and summaries in one private workspace.'],
+  ['Progress dashboard', 'See weak topics and quiz scores at a glance.'],
+  ['Your style', 'Beginner, simple English, detailed, example-based or exam-oriented.'],
+]
 
-function App() {
-  const [count, setCount] = useState(0)
+const steps = ['Upload', 'Understand', 'Practice', 'Revise', 'Track']
 
+export default function App() {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="min-h-screen bg-[#0B0B12] text-slate-200">
+      <nav className="flex items-center justify-between px-8 py-5">
+        <span className="text-xl font-bold text-white">Recall<span className="text-violet-400">AI</span></span>
+        <div className="flex gap-3">
+          <button className="rounded-lg px-4 py-2 text-sm hover:text-white">Log in</button>
+          <button className="rounded-lg bg-violet-500 px-4 py-2 text-sm font-medium text-white hover:bg-violet-400">Get started</button>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+      </nav>
+
+      <header className="relative overflow-hidden px-8 py-24 text-center">
+        <div className="pointer-events-none absolute left-1/2 top-0 h-96 w-[40rem] -translate-x-1/2 rounded-full bg-violet-600/30 blur-3xl" />
+        <h1 className="relative mx-auto max-w-3xl text-5xl font-bold leading-tight text-white md:text-6xl">
+          Study smarter from{' '}
+          <span className="bg-gradient-to-r from-violet-400 to-cyan-400 bg-clip-text text-transparent">your own material</span>
+        </h1>
+        <p className="relative mx-auto mt-6 max-w-xl text-slate-400">
+          Upload your PDFs and notes. Get grounded answers, quizzes, flashcards and a revision plan in one private workspace.
+        </p>
+        <button className="relative mt-8 rounded-xl bg-violet-500 px-7 py-3 font-medium text-white shadow-lg shadow-violet-500/30 hover:bg-violet-400">
+          Start for free
         </button>
+      </header>
+
+      <section className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-3 px-8 pb-16">
+        {steps.map((s, i) => (
+          <div key={s} className="flex items-center gap-3">
+            <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm">{s}</span>
+            {i < steps.length - 1 && <span className="text-violet-400">→</span>}
+          </div>
+        ))}
       </section>
 
-      <div className="ticks"></div>
+      <section className="mx-auto grid max-w-6xl gap-5 px-8 pb-20 md:grid-cols-3">
+        {features.map(([title, text]) => (
+          <div key={title} className="rounded-2xl border border-white/10 bg-white/5 p-6 transition hover:border-violet-400/50 hover:bg-white/10">
+            <h3 className="font-semibold text-white">{title}</h3>
+            <p className="mt-2 text-sm text-slate-400">{text}</p>
+          </div>
+        ))}
+      </section>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
+      <section className="mx-auto grid max-w-3xl gap-5 px-8 pb-24 md:grid-cols-2">
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
+          <h3 className="text-lg font-semibold text-white">Free</h3>
+          <p className="mt-1 text-3xl font-bold text-white">$0</p>
+          <ul className="mt-4 space-y-2 text-sm text-slate-400">
+            <li>5 documents</li>
+            <li>30 AI requests a month</li>
+            <li>Quizzes and flashcards</li>
           </ul>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
+        <div className="rounded-2xl border border-violet-400/50 bg-violet-500/10 p-6">
+          <h3 className="text-lg font-semibold text-white">Premium</h3>
+          <p className="mt-1 text-3xl font-bold text-white">$9<span className="text-base font-normal text-slate-400">/mo</span></p>
+          <ul className="mt-4 space-y-2 text-sm text-slate-300">
+            <li>Unlimited documents</li>
+            <li>500 AI requests a month</li>
+            <li>Revision planner and diagrams</li>
           </ul>
         </div>
       </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    </div>
   )
 }
-
-export default App
