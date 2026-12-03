@@ -1,1 +1,38 @@
 # RecallAI
+
+An AI-powered personalized study companion (SaaS web app) for the Web Technologies course.
+
+Students upload their own PDFs and notes, then get answers grounded in those documents, quizzes, flashcards and a progress dashboard.
+
+## Stack
+
+- Frontend: React (Vite) + Tailwind CSS
+- Backend: Python + FastAPI
+- Database, auth and storage: Supabase (PostgreSQL, Supabase Auth, private storage)
+- AI: hosted AI API, called from the backend only
+
+## Run locally
+
+Frontend (port 6173):
+
+    cd frontend
+    npm install
+    npm run dev
+
+Backend (port 3000):
+
+    cd backend
+    python -m venv venv
+    source venv/Scripts/activate
+    pip install -r requirements.txt
+    uvicorn app.main:app --reload --port 3000
+
+Create `frontend/.env` and `backend/.env` from `.env.example` (never commit them).
+
+## Status
+
+- [x] Phase 0: setup, landing page, register, login, protected dashboard
+- [ ] Phase 1: documents, PDF upload, text extraction, library
+- [ ] Phase 2: grounded Q&A with page references, summaries
+- [ ] Phase 3: quizzes, flashcards, dashboard
+- [ ] Phase 4: plan limits, testing, deployment
