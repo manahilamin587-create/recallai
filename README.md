@@ -32,7 +32,7 @@ Create `frontend/.env` and `backend/.env` from `.env.example` (never commit them
 ## Status
 
 - [x] Phase 0: setup, landing page, register, login, protected dashboard
-- [ ] Phase 1: documents, PDF upload, text extraction, library
+- [x] Phase 1: documents, PDF upload, text extraction, library
 - [ ] Phase 2: grounded Q&A with page references, summaries
 - [ ] Phase 3: quizzes, flashcards, dashboard
 - [ ] Phase 4: plan limits, testing, deployment
