@@ -49,7 +49,7 @@ def ai_usage(user_id: str, plan: str) -> dict:
         supabase.table("usage_logs")
         .select("id", count="exact")
         .eq("user_id", user_id)
-        .eq("action", "ai_chat")
+        .like("action", "ai_%")
         .gte("created_at", month_start())
         .execute()
         .count

@@ -14,6 +14,12 @@ async function request(path, options = {}) {
   return body
 }
 
+const json = (method, payload) => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(payload),
+})
+
 export const api = {
   me: () => request('/api/me'),
   usage: () => request('/api/usage'),
@@ -26,10 +32,8 @@ export const api = {
     form.append('file', file)
     return request('/api/documents/upload', { method: 'POST', body: form })
   },
-  chat: (payload) =>
-    request('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }),
+  chat: (payload) => request('/api/chat', json('POST', payload)),
+  listSummaries: (docId) => request(`/api/documents/${docId}/summaries`),
+  createSummary: (docId, payload) => request(`/api/documents/${docId}/summaries`, json('POST', payload)),
+  deleteSummary: (id) => request(`/api/summaries/${id}`, { method: 'DELETE' }),
 }

@@ -19,3 +19,8 @@
 - Five explanation styles; monthly AI question limit per plan (Free: 30)
 - React: Ask AI page with document picker, style selector, usage meter and clickable page citations
 - Next: summaries and chapter notes, saved conversations, 10-question test table
+
+## Phase 2, part 2 (done)
+- Summaries, key points, chapter notes and definitions generated from a chosen page range, in five explanation styles
+- Results saved per user (summaries table with Row Level Security) and shown on the document page
+- Every AI request type counts toward the monthly plan limit

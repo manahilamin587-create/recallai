@@ -1,17 +1,46 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import ReactMarkdown from 'react-markdown'
 import AppShell from '../components/AppShell.jsx'
 import { api } from '../lib/api'
+
+const KINDS = [
+  ['summary', 'Summary'],
+  ['key_points', 'Key points'],
+  ['notes', 'Chapter notes'],
+  ['definitions', 'Definitions'],
+]
+const STYLES = [
+  ['beginner', 'Beginner-friendly'],
+  ['simple', 'Simple English'],
+  ['detailed', 'Detailed'],
+  ['example', 'Example-based'],
+  ['exam', 'Exam-oriented'],
+]
+const labelOf = (list, value) => list.find(([v]) => v === value)?.[1] || value
+
+const selectClass =
+  'w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand'
+const numberClass =
+  'w-24 rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand'
 
 export default function DocumentView() {
   const { id } = useParams()
   const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState('pages')
   const [data, setData] = useState(null)
   const [page, setPage] = useState(Number(searchParams.get('page')) || 1)
   const [error, setError] = useState('')
+  const [summaries, setSummaries] = useState([])
+  const [kind, setKind] = useState('summary')
+  const [style, setStyle] = useState('beginner')
+  const [pageFrom, setPageFrom] = useState('')
+  const [pageTo, setPageTo] = useState('')
+  const [generating, setGenerating] = useState(false)
 
   useEffect(() => {
     api.getPages(id).then(setData).catch((e) => setError(e.message))
+    api.listSummaries(id).then((r) => setSummaries(r.summaries)).catch(() => {})
   }, [id])
 
   const total = data?.pages.length || 0
@@ -20,6 +49,39 @@ export default function DocumentView() {
   function go(n) {
     setPage(Math.min(Math.max(1, n), total))
   }
+
+  async function generate(e) {
+    e.preventDefault()
+    setError('')
+    setGenerating(true)
+    try {
+      const created = await api.createSummary(id, {
+        kind,
+        style,
+        page_from: pageFrom ? Number(pageFrom) : null,
+        page_to: pageTo ? Number(pageTo) : null,
+      })
+      setSummaries((list) => [created, ...list])
+    } catch (err) {
+      setError(err.message)
+    }
+    setGenerating(false)
+  }
+
+  async function remove(item) {
+    if (!window.confirm('Delete this saved item?')) return
+    try {
+      await api.deleteSummary(item.id)
+      setSummaries((list) => list.filter((x) => x.id !== item.id))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const tabClass = (name) =>
+    `rounded-xl px-5 py-2 text-sm font-semibold ${
+      tab === name ? 'bg-brand text-white' : 'border border-line bg-card hover:bg-brand-soft'
+    }`
 
   return (
     <AppShell>
@@ -31,41 +93,136 @@ export default function DocumentView() {
       {data && (
         <>
           <h1 className="mt-4 break-words text-3xl font-extrabold">{data.document.title}</h1>
-          <p className="mt-1 text-muted">{total} pages · text extracted from your PDF</p>
+          <p className="mt-1 text-muted">{total} pages</p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button
-              onClick={() => go(page - 1)}
-              disabled={page <= 1}
-              className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold disabled:opacity-40"
-            >
-              ← Previous
+          <div className="mt-6 flex gap-2">
+            <button onClick={() => setTab('pages')} className={tabClass('pages')}>Pages</button>
+            <button onClick={() => setTab('notes')} className={tabClass('notes')}>
+              Summaries and notes ({summaries.length})
             </button>
-            <span className="text-sm font-semibold">Page</span>
-            <input
-              type="number"
-              min="1"
-              max={total}
-              value={page}
-              onChange={(e) => go(Number(e.target.value) || 1)}
-              className="w-20 rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand"
-            />
-            <span className="text-sm text-muted">of {total}</span>
-            <button
-              onClick={() => go(page + 1)}
-              disabled={page >= total}
-              className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold disabled:opacity-40"
+            <Link
+              to={`/chat?doc=${id}`}
+              className="rounded-xl border border-line bg-card px-5 py-2 text-sm font-semibold hover:bg-brand-soft"
             >
-              Next →
-            </button>
+              Ask AI
+            </Link>
           </div>
 
-          <div className="mt-6 rounded-2xl border border-line bg-card p-8 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Page {page}</p>
-            <p className="mt-3 whitespace-pre-wrap leading-relaxed">
-              {current?.text || 'No text was found on this page.'}
-            </p>
-          </div>
+          {tab === 'pages' && (
+            <>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() => go(page - 1)}
+                  disabled={page <= 1}
+                  className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold disabled:opacity-40"
+                >
+                  ← Previous
+                </button>
+                <span className="text-sm font-semibold">Page</span>
+                <input
+                  type="number"
+                  min="1"
+                  max={total}
+                  value={page}
+                  onChange={(e) => go(Number(e.target.value) || 1)}
+                  className="w-20 rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand"
+                />
+                <span className="text-sm text-muted">of {total}</span>
+                <button
+                  onClick={() => go(page + 1)}
+                  disabled={page >= total}
+                  className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold disabled:opacity-40"
+                >
+                  Next →
+                </button>
+              </div>
+              <div className="mt-6 rounded-2xl border border-line bg-card p-8 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">Page {page}</p>
+                <p className="mt-3 whitespace-pre-wrap leading-relaxed">
+                  {current?.text || 'No text was found on this page.'}
+                </p>
+              </div>
+            </>
+          )}
+
+          {tab === 'notes' && (
+            <>
+              <form onSubmit={generate} className="mt-6 rounded-2xl border border-line bg-card p-6">
+                <h2 className="font-bold">Create study material</h2>
+                <div className="mt-4 grid gap-4 md:grid-cols-4">
+                  <label className="text-sm font-semibold">
+                    Type
+                    <select value={kind} onChange={(e) => setKind(e.target.value)} className={`mt-1 ${selectClass}`}>
+                      {KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-semibold">
+                    Style
+                    <select value={style} onChange={(e) => setStyle(e.target.value)} className={`mt-1 ${selectClass}`}>
+                      {STYLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  </label>
+                  <div className="text-sm font-semibold">
+                    Pages (optional)
+                    <div className="mt-1 flex items-center gap-2">
+                      <input type="number" min="1" max={total} placeholder="from" value={pageFrom}
+                        onChange={(e) => setPageFrom(e.target.value)} className={numberClass} />
+                      <span className="text-muted">to</span>
+                      <input type="number" min="1" max={total} placeholder="to" value={pageTo}
+                        onChange={(e) => setPageTo(e.target.value)} className={numberClass} />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <button
+                      disabled={generating}
+                      className="w-full rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                    >
+                      {generating ? 'Generating...' : 'Generate'}
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-muted">
+                  Leave the pages empty to use the whole document. Shorter ranges give more focused notes.
+                  Each generation counts as one AI request.
+                </p>
+              </form>
+
+              {summaries.length === 0 && (
+                <div className="mt-6 rounded-2xl border border-line bg-card p-10 text-center text-muted">
+                  Nothing saved yet. Generate your first summary above.
+                </div>
+              )}
+
+              <div className="mt-6 space-y-5">
+                {summaries.map((s) => (
+                  <div key={s.id} className="rounded-2xl border border-line bg-card p-6 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                        <span className="rounded-full bg-brand-soft px-3 py-1 text-brand">{labelOf(KINDS, s.kind)}</span>
+                        <span className="rounded-full bg-page px-3 py-1 text-muted">{labelOf(STYLES, s.style)}</span>
+                        <span className="rounded-full bg-page px-3 py-1 text-muted">
+                          pp. {s.page_from}–{s.page_to}
+                        </span>
+                        <span className="text-muted">{new Date(s.created_at).toLocaleString()}</span>
+                      </div>
+                      <button onClick={() => remove(s)} className="text-sm font-semibold text-muted hover:text-red-700">
+                        Delete
+                      </button>
+                    </div>
+                    {s.truncated && (
+                      <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+                        The page range was too long, so this covers pages {s.page_from}–{s.page_to} only.
+                        Choose a shorter range to cover the rest.
+                      </p>
+                    )}
+                    <div className="md mt-3 text-sm">
+                      <ReactMarkdown>{s.content}</ReactMarkdown>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
     </AppShell>
