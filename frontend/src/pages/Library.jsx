@@ -3,6 +3,12 @@ import { Link } from 'react-router-dom'
 import AppShell from '../components/AppShell.jsx'
 import { api } from '../lib/api'
 
+const statusStyle = {
+  ready: 'bg-brand-soft text-brand',
+  processing: 'bg-amber-100 text-amber-800',
+  failed: 'bg-red-100 text-red-700',
+}
+
 export default function Library() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -23,6 +29,13 @@ export default function Library() {
     load()
   }, [])
 
+  // While a document is being processed, check again every few seconds
+  useEffect(() => {
+    if (!data?.documents.some((d) => d.status === 'processing')) return
+    const timer = setTimeout(load, 3000)
+    return () => clearTimeout(timer)
+  }, [data])
+
   async function handleFile(file) {
     if (!file) return
     setError('')
@@ -41,6 +54,16 @@ export default function Library() {
     setError('')
     try {
       await api.deleteDocument(doc.id)
+      await load()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  async function handleRetry(doc) {
+    setError('')
+    try {
+      await api.reindex(doc.id)
       await load()
     } catch (e) {
       setError(e.message)
@@ -134,7 +157,7 @@ export default function Library() {
           <div key={doc.id} className="rounded-2xl border border-line bg-card p-6 shadow-sm">
             <div className="flex items-start justify-between gap-3">
               <div className="text-3xl">📄</div>
-              <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyle[doc.status] || statusStyle.ready}`}>
                 {doc.status}
               </span>
             </div>
@@ -142,10 +165,29 @@ export default function Library() {
             <p className="mt-1 text-sm text-muted">
               {doc.page_count} pages · {new Date(doc.created_at).toLocaleDateString()}
             </p>
+            {doc.status === 'processing' && (
+              <p className="mt-3 text-sm text-amber-800">Reading and indexing your document...</p>
+            )}
             <div className="mt-5 flex gap-2">
+              {doc.status === 'ready' && (
+                <Link
+                  to={`/chat?doc=${doc.id}`}
+                  className="flex-1 rounded-xl bg-brand py-2 text-center text-sm font-semibold text-white hover:bg-brand-dark"
+                >
+                  Ask
+                </Link>
+              )}
+              {doc.status === 'failed' && (
+                <button
+                  onClick={() => handleRetry(doc)}
+                  className="flex-1 rounded-xl bg-brand py-2 text-center text-sm font-semibold text-white hover:bg-brand-dark"
+                >
+                  Retry
+                </button>
+              )}
               <Link
                 to={`/documents/${doc.id}`}
-                className="flex-1 rounded-xl bg-brand py-2 text-center text-sm font-semibold text-white hover:bg-brand-dark"
+                className="rounded-xl border border-line px-4 py-2 text-sm font-semibold hover:bg-brand-soft"
               >
                 Open
               </Link>

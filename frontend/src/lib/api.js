@@ -16,12 +16,20 @@ async function request(path, options = {}) {
 
 export const api = {
   me: () => request('/api/me'),
+  usage: () => request('/api/usage'),
   listDocuments: () => request('/api/documents'),
   getPages: (id) => request(`/api/documents/${id}/pages`),
   deleteDocument: (id) => request(`/api/documents/${id}`, { method: 'DELETE' }),
+  reindex: (id) => request(`/api/documents/${id}/index`, { method: 'POST' }),
   uploadDocument: (file) => {
     const form = new FormData()
     form.append('file', file)
     return request('/api/documents/upload', { method: 'POST', body: form })
   },
+  chat: (payload) =>
+    request('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 }

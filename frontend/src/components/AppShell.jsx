@@ -27,6 +27,7 @@ export default function AppShell({ children }) {
             <div className="hidden gap-1 md:flex">
               <NavLink to="/dashboard" className={linkClass}>Dashboard</NavLink>
               <NavLink to="/library" className={linkClass}>Library</NavLink>
+              <NavLink to="/chat" className={linkClass}>Ask AI</NavLink>
             </div>
           </div>
           <div className="flex items-center gap-3">

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import AppShell from '../components/AppShell.jsx'
 import { api } from '../lib/api'
 
 export default function DocumentView() {
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
   const [data, setData] = useState(null)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(Number(searchParams.get('page')) || 1)
   const [error, setError] = useState('')
 
   useEffect(() => {
