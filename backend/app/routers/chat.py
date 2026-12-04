@@ -102,6 +102,8 @@ def save_exchange(user_id: str, conversation_id, question: str, style: str, resu
                     "user_id": user_id,
                     "role": "user",
                     "content": question,
+                    "found": None,
+                    "sources": [],
                 },
                 {
                     "conversation_id": conversation_id,
