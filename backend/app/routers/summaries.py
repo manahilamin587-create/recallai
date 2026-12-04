@@ -84,6 +84,8 @@ def create_summary(doc_id: str, body: SummaryRequest, user=Depends(get_current_u
     )
     try:
         content = generate_answer(system, "Text:\n\n" + "\n\n".join(parts))
+    except HTTPException:
+        raise
     except AIUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error))
     except Exception as error:

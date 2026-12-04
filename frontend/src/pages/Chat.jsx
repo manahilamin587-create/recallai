@@ -30,11 +30,17 @@ export default function Chat() {
   const [selected, setSelected] = useState([])
   const [style, setStyle] = useState('beginner')
   const [messages, setMessages] = useState([])
+  const [conversations, setConversations] = useState([])
+  const [conversationId, setConversationId] = useState(null)
   const [question, setQuestion] = useState('')
   const [loading, setLoading] = useState(false)
   const [usage, setUsage] = useState(null)
   const [error, setError] = useState('')
   const bottomRef = useRef(null)
+
+  function loadHistory() {
+    api.listConversations().then((r) => setConversations(r.conversations)).catch(() => {})
+  }
 
   useEffect(() => {
     api
@@ -49,6 +55,7 @@ export default function Chat() {
       })
       .catch((e) => setError(e.message))
     api.usage().then(setUsage).catch(() => {})
+    loadHistory()
   }, [])
 
   useEffect(() => {
@@ -61,6 +68,41 @@ export default function Chat() {
     )
   }
 
+  function newChat() {
+    setConversationId(null)
+    setMessages([])
+    setError('')
+  }
+
+  async function openConversation(id) {
+    setError('')
+    try {
+      const result = await api.getConversation(id)
+      setConversationId(id)
+      setMessages(
+        result.messages.map((m) =>
+          m.role === 'user'
+            ? { role: 'user', text: m.content }
+            : { role: 'assistant', text: m.content, found: m.found, sources: m.sources || [] }
+        )
+      )
+      if (result.conversation.style) setStyle(result.conversation.style)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function removeConversation(c) {
+    if (!window.confirm(`Delete the chat "${c.title}"?`)) return
+    try {
+      await api.deleteConversation(c.id)
+      if (c.id === conversationId) newChat()
+      loadHistory()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   async function send(e) {
     e.preventDefault()
     const text = question.trim()
@@ -70,12 +112,21 @@ export default function Chat() {
     setQuestion('')
     setLoading(true)
     try {
-      const result = await api.chat({ question: text, document_ids: selected, style })
+      const result = await api.chat({
+        question: text,
+        document_ids: selected,
+        style,
+        conversation_id: conversationId,
+      })
       setMessages((m) => [
         ...m,
         { role: 'assistant', text: result.answer, found: result.found, sources: result.sources },
       ])
       setUsage((u) => ({ ...u, ai_used: result.ai_used, ai_limit: result.ai_limit }))
+      if (result.conversation_id) {
+        setConversationId(result.conversation_id)
+        loadHistory()
+      }
     } catch (err) {
       setError(err.message)
     }
@@ -88,6 +139,42 @@ export default function Chat() {
     <AppShell>
       <div className="grid gap-6 md:grid-cols-[18rem_1fr]">
         <aside className="space-y-5">
+          <div className="rounded-2xl border border-line bg-card p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold">Chat history</h2>
+              <button
+                onClick={newChat}
+                className="rounded-lg bg-brand px-3 py-1 text-xs font-semibold text-white hover:bg-brand-dark"
+              >
+                + New chat
+              </button>
+            </div>
+            {conversations.length === 0 && (
+              <p className="mt-3 text-sm text-muted">Your saved chats will appear here.</p>
+            )}
+            <div className="mt-3 max-h-56 space-y-1 overflow-y-auto">
+              {conversations.map((c) => (
+                <div
+                  key={c.id}
+                  className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm ${
+                    c.id === conversationId ? 'bg-brand-soft font-semibold text-brand' : 'hover:bg-page'
+                  }`}
+                >
+                  <button onClick={() => openConversation(c.id)} className="flex-1 truncate text-left">
+                    {c.title}
+                  </button>
+                  <button
+                    onClick={() => removeConversation(c)}
+                    title="Delete chat"
+                    className="px-1 text-muted hover:text-red-700"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-line bg-card p-5">
             <h2 className="font-bold">Documents</h2>
             <p className="mt-1 text-xs text-muted">Answers come only from the ones you tick.</p>
@@ -128,7 +215,7 @@ export default function Chat() {
           {usage && usage.ai_limit && (
             <div className="rounded-2xl border border-line bg-card p-5">
               <div className="flex justify-between text-sm font-semibold">
-                <span>AI questions this month</span>
+                <span>AI requests this month</span>
                 <span>{usage.ai_used} / {usage.ai_limit}</span>
               </div>
               <div className="mt-2 h-2 rounded-full bg-line">
@@ -193,7 +280,7 @@ export default function Chat() {
           {error && <p className="mx-6 mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           {limitReached && (
             <p className="mx-6 mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-              You have used all your AI questions for this month.
+              You have used all your AI requests for this month.
             </p>
           )}
 

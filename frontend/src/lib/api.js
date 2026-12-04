@@ -33,6 +33,9 @@ export const api = {
     return request('/api/documents/upload', { method: 'POST', body: form })
   },
   chat: (payload) => request('/api/chat', json('POST', payload)),
+  listConversations: () => request('/api/conversations'),
+  getConversation: (id) => request(`/api/conversations/${id}`),
+  deleteConversation: (id) => request(`/api/conversations/${id}`, { method: 'DELETE' }),
   listSummaries: (docId) => request(`/api/documents/${docId}/summaries`),
   createSummary: (docId, payload) => request(`/api/documents/${docId}/summaries`, json('POST', payload)),
   deleteSummary: (id) => request(`/api/summaries/${id}`, { method: 'DELETE' }),

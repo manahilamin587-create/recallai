@@ -24,3 +24,9 @@
 - Summaries, key points, chapter notes and definitions generated from a chosen page range, in five explanation styles
 - Results saved per user (summaries table with Row Level Security) and shown on the document page
 - Every AI request type counts toward the monthly plan limit
+
+## Phase 2, part 3 (done)
+- Saved conversations: chats and answers (with page citations) are stored per user and can be reopened without any AI call
+- Chat history list with new chat and delete
+- Clear message when the free AI limit is reached (HTTP 429) instead of a generic error
+- Next: Phase 3, quizzes and flashcards, then the progress dashboard

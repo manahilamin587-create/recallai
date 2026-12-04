@@ -1,5 +1,6 @@
 import time
 
+from fastapi import HTTPException
 from google import genai
 from google.genai import types
 
@@ -31,8 +32,13 @@ def _with_retry(call, attempts: int = 5):
         try:
             return call()
         except Exception as error:
-            if attempt == attempts - 1 or not _is_transient(error):
+            if not _is_transient(error):
                 raise
+            if attempt == attempts - 1:
+                raise HTTPException(
+                    status_code=429,
+                    detail="The free AI limit was reached or the AI service is busy. Wait a minute and try again.",
+                )
             time.sleep(5 * (attempt + 1))
 
 
