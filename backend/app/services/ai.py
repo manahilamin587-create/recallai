@@ -74,3 +74,21 @@ def generate_answer(system_instruction: str, prompt: str) -> str:
         attempts=3,
     )
     return (response.text or "").strip()
+
+
+def generate_json(system_instruction: str, prompt: str) -> str:
+    """Ask the model for JSON only and return the raw text."""
+    client = _get_client()
+    response = _with_retry(
+        lambda: client.models.generate_content(
+            model=GEMINI_CHAT_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=0.4,
+                response_mime_type="application/json",
+            ),
+        ),
+        attempts=3,
+    )
+    return (response.text or "").strip()

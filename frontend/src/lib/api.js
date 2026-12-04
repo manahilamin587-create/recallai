@@ -39,4 +39,9 @@ export const api = {
   listSummaries: (docId) => request(`/api/documents/${docId}/summaries`),
   createSummary: (docId, payload) => request(`/api/documents/${docId}/summaries`, json('POST', payload)),
   deleteSummary: (id) => request(`/api/summaries/${id}`, { method: 'DELETE' }),
+  listQuizzes: () => request('/api/quizzes'),
+  createQuiz: (docId, payload) => request(`/api/documents/${docId}/quizzes`, json('POST', payload)),
+  getQuiz: (id) => request(`/api/quizzes/${id}`),
+  submitQuiz: (id, answers) => request(`/api/quizzes/${id}/attempts`, json('POST', { answers })),
+  deleteQuiz: (id) => request(`/api/quizzes/${id}`, { method: 'DELETE' }),
 }

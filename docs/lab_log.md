@@ -35,3 +35,10 @@
 - Saved conversations: chats and answers (with page citations) are stored per user and can be reopened without any AI call
 - Chat history list with new chat and delete
 - Clear message when the free AI limit is reached (HTTP 429) instead of a generic error
+
+## Phase 3, part A (done)
+- AI quiz generator: multiple choice (including scenario-based), true/false and fill-in-the-blank questions from a chosen page range and difficulty
+- Questions are validated before saving; every question has an explanation, a source page and a topic label
+- Quiz screen with progress bar, automatic grading, score, review with explanations and page links
+- Attempts saved per user (quizzes, quiz_questions, quiz_attempts with Row Level Security) for score tracking
+- Next: flashcards with a difficult mark, then the progress dashboard

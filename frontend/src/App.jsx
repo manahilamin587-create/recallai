@@ -6,6 +6,8 @@ import Dashboard from './pages/Dashboard.jsx'
 import Library from './pages/Library.jsx'
 import DocumentView from './pages/DocumentView.jsx'
 import Chat from './pages/Chat.jsx'
+import Quizzes from './pages/Quizzes.jsx'
+import QuizTake from './pages/QuizTake.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 
 export default function App() {
@@ -18,6 +20,8 @@ export default function App() {
       <Route path="/library" element={<ProtectedRoute><Library /></ProtectedRoute>} />
       <Route path="/documents/:id" element={<ProtectedRoute><DocumentView /></ProtectedRoute>} />
       <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
+      <Route path="/quizzes" element={<ProtectedRoute><Quizzes /></ProtectedRoute>} />
+      <Route path="/quizzes/:id" element={<ProtectedRoute><QuizTake /></ProtectedRoute>} />
     </Routes>
   )
 }
