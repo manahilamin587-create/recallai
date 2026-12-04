@@ -19,3 +19,11 @@
 - Five explanation styles; monthly AI question limit per plan (Free: 30)
 - React: Ask AI page with document picker, style selector, usage meter and clickable page citations
 - Next: summaries and chapter notes, saved conversations, 10-question test table
+
+## Phase 2, part 1 (done)
+- Text split into chunks that keep their page range; chunks embedded with Gemini (gemini-embedding-001) and stored with pgvector
+- Search by meaning (cosine similarity) restricted to the user's own documents
+- /api/chat: answers only from retrieved sources, cites pages, says "not found" when the answer is not in the documents
+- Five explanation styles; monthly AI question limit per plan (Free: 30)
+- React: Ask AI page with document picker, style selector, usage meter and clickable page citations
+- Next: summaries and chapter notes, saved conversations, 10-question test table
