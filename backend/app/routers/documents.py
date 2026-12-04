@@ -1,10 +1,11 @@
 import uuid
 
 import fitz  # PyMuPDF
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 
 from app.auth import get_current_user
 from app.config import MAX_PAGES, MAX_UPLOAD_MB, PLAN_LIMITS
+from app.services.indexing import index_document
 from app.supabase_client import supabase
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -48,7 +49,11 @@ def list_documents(user=Depends(get_current_user)):
 
 
 @router.post("/upload", status_code=201)
-def upload_document(file: UploadFile = File(...), user=Depends(get_current_user)):
+def upload_document(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    user=Depends(get_current_user),
+):
     filename = file.filename or "document.pdf"
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
@@ -100,7 +105,7 @@ def upload_document(file: UploadFile = File(...), user=Depends(get_current_user)
                     "filename": filename,
                     "storage_path": storage_path,
                     "page_count": len(pages),
-                    "status": "ready",
+                    "status": "processing",
                 }
             )
             .execute()
@@ -115,6 +120,18 @@ def upload_document(file: UploadFile = File(...), user=Depends(get_current_user)
     except Exception:
         supabase.storage.from_(BUCKET).remove([storage_path])
         raise HTTPException(status_code=500, detail="Could not save the document.")
+
+    # Chunking and embedding run in the background; the status changes to ready when done
+    background_tasks.add_task(index_document, document["id"], user["id"])
+    return document
+
+
+@router.post("/{doc_id}/index")
+def reindex_document(doc_id: str, background_tasks: BackgroundTasks, user=Depends(get_current_user)):
+    document = own_document(doc_id, user["id"])
+    supabase.table("documents").update({"status": "processing"}).eq("id", doc_id).execute()
+    background_tasks.add_task(index_document, doc_id, user["id"])
+    document["status"] = "processing"
     return document
 
 
