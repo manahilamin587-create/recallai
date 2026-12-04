@@ -42,3 +42,10 @@
 - Quiz screen with progress bar, automatic grading, score, review with explanations and page links
 - Attempts saved per user (quizzes, quiz_questions, quiz_attempts with Row Level Security) for score tracking
 - Next: flashcards with a difficult mark, then the progress dashboard
+
+## Phase 3, part B (done)
+- AI flashcard generator from a chosen page range, in five explanation styles
+- Study mode: flip cards, rate Got it or Hard, filter to difficult cards only, jump to the source page
+- Edit mode: edit front, back and category, add your own cards, delete cards
+- Review counts and last-reviewed time saved per card for the progress dashboard
+- Next: progress dashboard (scores, weak topics, difficult cards, activity), then plans page

@@ -44,4 +44,11 @@ export const api = {
   getQuiz: (id) => request(`/api/quizzes/${id}`),
   submitQuiz: (id, answers) => request(`/api/quizzes/${id}/attempts`, json('POST', { answers })),
   deleteQuiz: (id) => request(`/api/quizzes/${id}`, { method: 'DELETE' }),
+  listFlashcardSets: () => request('/api/flashcard-sets'),
+  createFlashcards: (docId, payload) => request(`/api/documents/${docId}/flashcards`, json('POST', payload)),
+  getFlashcardSet: (id) => request(`/api/flashcard-sets/${id}`),
+  deleteFlashcardSet: (id) => request(`/api/flashcard-sets/${id}`, { method: 'DELETE' }),
+  addFlashcard: (setId, payload) => request(`/api/flashcard-sets/${setId}/cards`, json('POST', payload)),
+  updateFlashcard: (id, payload) => request(`/api/flashcards/${id}`, json('PATCH', payload)),
+  deleteFlashcard: (id) => request(`/api/flashcards/${id}`, { method: 'DELETE' }),
 }

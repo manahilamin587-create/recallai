@@ -8,6 +8,8 @@ import DocumentView from './pages/DocumentView.jsx'
 import Chat from './pages/Chat.jsx'
 import Quizzes from './pages/Quizzes.jsx'
 import QuizTake from './pages/QuizTake.jsx'
+import Flashcards from './pages/Flashcards.jsx'
+import FlashcardSet from './pages/FlashcardSet.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 
 export default function App() {
@@ -22,6 +24,8 @@ export default function App() {
       <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
       <Route path="/quizzes" element={<ProtectedRoute><Quizzes /></ProtectedRoute>} />
       <Route path="/quizzes/:id" element={<ProtectedRoute><QuizTake /></ProtectedRoute>} />
+      <Route path="/flashcards" element={<ProtectedRoute><Flashcards /></ProtectedRoute>} />
+      <Route path="/flashcards/:id" element={<ProtectedRoute><FlashcardSet /></ProtectedRoute>} />
     </Routes>
   )
 }
