@@ -49,3 +49,9 @@
 - Edit mode: edit front, back and category, add your own cards, delete cards
 - Review counts and last-reviewed time saved per card for the progress dashboard
 - Next: progress dashboard (scores, weak topics, difficult cards, activity), then plans page
+
+## Phase 3, part C (done)
+- Progress dashboard built from recorded data: quiz average and best score, score trend, accuracy per topic, difficult flashcards, 14-day study activity, plan usage
+- "What to revise next" list combines weak quiz topics with topics that have difficult cards
+- No extra AI requests used; everything is calculated from quiz attempts, flashcard reviews, chats and summaries
+- Next: Free vs Premium page with mock upgrade, then testing, deployment and the report
