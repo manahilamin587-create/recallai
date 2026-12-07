@@ -114,7 +114,7 @@ export default function Landing() {
             <ul className="mt-4 space-y-2 text-sm text-muted">
               <li>✓ Unlimited documents</li>
               <li>✓ 500 AI requests a month</li>
-              <li>✓ Revision planner and diagrams</li>
+              <li>✓ Revision planner and diagrams (coming soon)</li>
             </ul>
             <Link to="/register" className="mt-6 block rounded-xl bg-brand py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-dark">Go Premium</Link>
           </div>

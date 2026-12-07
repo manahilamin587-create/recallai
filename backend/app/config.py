@@ -21,3 +21,6 @@ PLAN_LIMITS = {
     "free": {"max_documents": 5, "ai_requests_per_month": 30},
     "premium": {"max_documents": None, "ai_requests_per_month": 500},
 }
+
+# Demo only: lets a user switch plans without paying. Set to false in a real deployment.
+ALLOW_DEMO_UPGRADE = os.environ.get("ALLOW_DEMO_UPGRADE", "true").lower() == "true"

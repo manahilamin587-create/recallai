@@ -52,4 +52,6 @@ export const api = {
   updateFlashcard: (id, payload) => request(`/api/flashcards/${id}`, json('PATCH', payload)),
   deleteFlashcard: (id) => request(`/api/flashcards/${id}`, { method: 'DELETE' }),
   dashboard: () => request('/api/dashboard'),
+  listPlans: () => request('/api/plans'),
+  changePlan: (plan) => request('/api/plan', json('POST', { plan })),
 }

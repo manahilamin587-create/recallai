@@ -206,6 +206,7 @@ export default function Dashboard() {
             </Card>
 
             <Card title="Your plan">
+              <Link to="/plans" className="mt-2 inline-block text-xs font-semibold text-brand hover:underline">View or change plan →</Link>
               <p className="mt-3 text-sm font-semibold">
                 {data.plan === 'premium' ? 'Premium' : 'Free'} plan
               </p>

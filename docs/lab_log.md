@@ -55,3 +55,9 @@
 - "What to revise next" list combines weak quiz topics with topics that have difficult cards
 - No extra AI requests used; everything is calculated from quiz attempts, flashcard reviews, chats and summaries
 - Next: Free vs Premium page with mock upgrade, then testing, deployment and the report
+
+## Phase 4, part A (done)
+- Plans page: Free and Premium side by side with real limits from the backend, usage meters and a demo checkout
+- Mock upgrade and downgrade (no payment, no card details); plan stored per user and enforced on documents and AI requests
+- Plan switching can be switched off with ALLOW_DEMO_UPGRADE=false for a real deployment
+- Next: testing, deployment, security check, report and viva practice
