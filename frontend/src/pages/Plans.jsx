@@ -8,11 +8,12 @@ export default function Plans() {
   const [docCount, setDocCount] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
+  const [toast, setToast] = useState(null)
+  const [dialogError, setDialogError] = useState('')
+  const [loadError, setLoadError] = useState('')
 
   function load() {
-    api.listPlans().then(setData).catch((e) => setError(e.message))
+    api.listPlans().then(setData).catch((e) => setLoadError(e.message))
     api.usage().then(setUsage).catch(() => {})
     api.listDocuments().then((d) => setDocCount(d.count)).catch(() => {})
   }
@@ -21,21 +22,33 @@ export default function Plans() {
     load()
   }, [])
 
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), 6000)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  function openConfirm(plan) {
+    setDialogError('')
+    setConfirm(plan)
+  }
+
   async function apply(plan) {
     setBusy(true)
-    setError('')
-    setMessage('')
+    setDialogError('')
     try {
       await api.changePlan(plan)
-      setMessage(
-        plan === 'premium'
-          ? 'You are now on Premium. This was a demo, so no payment was taken.'
-          : 'You are back on the Free plan.'
-      )
       setConfirm(null)
+      setToast({
+        type: 'ok',
+        text:
+          plan === 'premium'
+            ? 'You are now on Premium. This was a demo, so no payment was taken.'
+            : 'You are back on the Free plan.',
+      })
       load()
     } catch (e) {
-      setError(e.message)
+      setDialogError(e.message || 'Something went wrong.')
     }
     setBusy(false)
   }
@@ -45,12 +58,21 @@ export default function Plans() {
 
   return (
     <AppShell>
+      {toast && (
+        <div
+          className={`fixed right-4 top-20 z-50 max-w-sm rounded-xl p-4 text-sm font-semibold text-white shadow-lg ${
+            toast.type === 'ok' ? 'bg-emerald-600' : 'bg-red-600'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+
       <h1 className="text-3xl font-extrabold">Plans</h1>
       <p className="mt-1 text-muted">Choose the plan that fits how much you study.</p>
 
-      {error && <p className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-      {message && <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{message}</p>}
-      {!data && !error && <p className="mt-6 text-muted">Loading...</p>}
+      {loadError && <p className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{loadError}</p>}
+      {!data && !loadError && <p className="mt-6 text-muted">Loading...</p>}
 
       {data && current && (
         <>
@@ -128,7 +150,7 @@ export default function Plans() {
                     </button>
                   ) : (
                     <button
-                      onClick={() => setConfirm(p.id)}
+                      onClick={() => openConfirm(p.id)}
                       disabled={!data.demo_checkout}
                       className={`mt-8 w-full rounded-xl py-3 text-sm font-semibold disabled:opacity-50 ${
                         p.id === 'premium'
@@ -144,40 +166,45 @@ export default function Plans() {
             })}
           </div>
 
-          {confirm && (
-            <div className="mt-6 rounded-2xl border border-brand bg-brand-soft p-6">
-              <h3 className="font-bold">
-                {confirm === 'premium'
-                  ? 'Demo checkout: Premium, $' + (premium?.price_usd ?? 9) + ' / month'
-                  : 'Switch to the Free plan'}
-              </h3>
-              <p className="mt-2 text-sm">
-                {confirm === 'premium'
-                  ? 'This is a demonstration. No real payment is taken and you do not need to enter any card details.'
-                  : 'Your documents, quizzes and flashcards stay. You just cannot add more documents than the Free limit allows.'}
-              </p>
-              <div className="mt-4 flex gap-3">
-                <button
-                  onClick={() => apply(confirm)}
-                  disabled={busy}
-                  className="rounded-xl bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
-                >
-                  {busy ? 'Working...' : confirm === 'premium' ? 'Confirm upgrade' : 'Confirm switch'}
-                </button>
-                <button
-                  onClick={() => setConfirm(null)}
-                  className="rounded-xl border border-line bg-white px-5 py-2 text-sm font-semibold hover:bg-brand-soft"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-
           <p className="mt-6 text-xs text-muted">
             Real payment integration is planned as a future enhancement. In this version, plan changes are a demo.
           </p>
         </>
+      )}
+
+      {confirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold">
+              {confirm === 'premium'
+                ? 'Demo checkout: Premium, $' + (premium?.price_usd ?? 9) + ' / month'
+                : 'Switch to the Free plan'}
+            </h3>
+            <p className="mt-2 text-sm text-muted">
+              {confirm === 'premium'
+                ? 'This is a demonstration. No real payment is taken and you do not need to enter any card details.'
+                : 'Your documents, quizzes and flashcards stay. You just cannot add more documents than the Free limit allows.'}
+            </p>
+            {dialogError && (
+              <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{dialogError}</p>
+            )}
+            <div className="mt-5 flex gap-3">
+              <button
+                onClick={() => apply(confirm)}
+                disabled={busy}
+                className="rounded-xl bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+              >
+                {busy ? 'Working...' : confirm === 'premium' ? 'Confirm upgrade' : 'Confirm switch'}
+              </button>
+              <button
+                onClick={() => setConfirm(null)}
+                className="rounded-xl border border-line px-5 py-2 text-sm font-semibold hover:bg-brand-soft"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </AppShell>
   )
