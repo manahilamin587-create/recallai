@@ -214,14 +214,22 @@ export default function Library() {
                 {isVideo ? 'Indexing video captions...' : 'Reading and indexing your document...'}
               </p>
             )}
-            <div className="mt-5 flex gap-2">
+            <div className="mt-5 flex flex-wrap gap-2">
               {doc.status === 'ready' && (
-                <Link
-                  to={`/chat?doc=${doc.id}`}
-                  className="flex-1 rounded-xl bg-brand py-2 text-center text-sm font-semibold text-white hover:bg-brand-dark"
-                >
-                  Ask
-                </Link>
+                <>
+                  <Link
+                    to={`/chat?doc=${doc.id}`}
+                    className="flex-1 rounded-xl bg-brand py-2 text-center text-sm font-semibold text-white hover:bg-brand-dark"
+                  >
+                    Ask
+                  </Link>
+                  <Link
+                    to={`/documents/${doc.id}?tab=notes`}
+                    className="rounded-xl border border-brand bg-brand-soft px-3 py-2 text-center text-sm font-semibold text-brand hover:bg-brand hover:text-white"
+                  >
+                    Summarize
+                  </Link>
+                </>
               )}
               {doc.status === 'failed' && (
                 <button

@@ -27,7 +27,7 @@ const numberClass =
 export default function DocumentView() {
   const { id } = useParams()
   const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState('pages')
+  const [tab, setTab] = useState(searchParams.get('tab') === 'notes' ? 'notes' : 'pages')
   const [data, setData] = useState(null)
   const [page, setPage] = useState(Number(searchParams.get('page')) || 1)
   const [error, setError] = useState('')
