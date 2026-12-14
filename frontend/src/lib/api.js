@@ -2,13 +2,47 @@ import { supabase } from './supabase'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 
-async function request(path, options = {}) {
+async function getAccessToken(forceRefresh = false) {
+  if (forceRefresh) {
+    const { data, error } = await supabase.auth.refreshSession()
+    return error ? null : data.session?.access_token || null
+  }
   const { data } = await supabase.auth.getSession()
-  const token = data.session?.access_token
-  const headers = { ...(options.headers || {}), Authorization: `Bearer ${token}` }
-  const response = await fetch(`${API_URL}${path}`, { ...options, headers })
+  const session = data.session
+  const nowSec = Math.floor(Date.now() / 1000)
+  if (!session || (session.expires_at && session.expires_at - nowSec < 30)) {
+    const refreshed = await supabase.auth.refreshSession()
+    return refreshed.error ? session?.access_token || null : refreshed.data.session?.access_token || null
+  }
+  return session.access_token
+}
+
+async function request(path, options = {}) {
+  let token = await getAccessToken(false)
+  if (!token) {
+    throw new Error('Your login session expired. Please sign out and sign in again.')
+  }
+
+  let response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` },
+  })
+
+  if (response.status === 401) {
+    const freshToken = await getAccessToken(true)
+    if (freshToken && freshToken !== token) {
+      response = await fetch(`${API_URL}${path}`, {
+        ...options,
+        headers: { ...(options.headers || {}), Authorization: `Bearer ${freshToken}` },
+      })
+    }
+  }
+
   const body = await response.json().catch(() => ({}))
   if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error('Your login session expired. Please sign out and sign in again.')
+    }
     throw new Error(typeof body.detail === 'string' ? body.detail : 'Something went wrong.')
   }
   return body
