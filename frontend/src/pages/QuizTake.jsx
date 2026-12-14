@@ -200,7 +200,9 @@ export default function QuizTake() {
                     to={`/documents/${result.document_id}?page=${r.page}`}
                     className="mt-3 inline-block rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-brand hover:bg-brand-soft"
                   >
-                    📄 See page {r.page}
+                    {(result.source_type || quiz?.source_type) === 'youtube'
+                      ? `▶️ See min. ${r.page}`
+                      : `📄 See page ${r.page}`}
                   </Link>
                 )}
               </div>

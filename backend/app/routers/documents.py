@@ -152,6 +152,7 @@ def get_pages(doc_id: str, user=Depends(get_current_user)):
 @router.delete("/{doc_id}")
 def delete_document(doc_id: str, user=Depends(get_current_user)):
     document = own_document(doc_id, user["id"])
-    supabase.storage.from_(BUCKET).remove([document["storage_path"]])
+    if document.get("source_type") != "youtube":
+        supabase.storage.from_(BUCKET).remove([document["storage_path"]])
     supabase.table("documents").delete().eq("id", doc_id).execute()
     return {"deleted": doc_id}

@@ -12,9 +12,24 @@ const STYLES = [
 ]
 
 function pageText(source) {
+  if (source.source_type === 'youtube') {
+    return source.page_start === source.page_end
+      ? `min. ${source.page_start}`
+      : `min. ${source.page_start}–${source.page_end}`
+  }
   return source.page_start === source.page_end
     ? `p. ${source.page_start}`
     : `pp. ${source.page_start}–${source.page_end}`
+}
+
+function watchAtUrl(source) {
+  if (source.source_type !== 'youtube' || !source.source_url) return null
+  const seconds =
+    typeof source.start_seconds === 'number'
+      ? source.start_seconds
+      : Math.max(0, (source.page_start - 1) * 60)
+  const sep = source.source_url.includes('?') ? '&' : '?'
+  return `${source.source_url}${sep}t=${seconds}s`
 }
 
 // Show **bold** text from the AI as bold
@@ -193,7 +208,9 @@ export default function Chat() {
                     onChange={() => toggle(d.id)}
                     className="mt-1"
                   />
-                  <span className="break-words">{d.title}</span>
+                  <span className="break-words">
+                    {d.source_type === 'youtube' ? '▶️ ' : ''}{d.title}
+                  </span>
                 </label>
               ))}
             </div>
@@ -257,16 +274,30 @@ export default function Chat() {
                     <p className="whitespace-pre-wrap leading-relaxed">{renderText(m.text)}</p>
                     {m.sources?.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-2">
-                        {m.sources.map((s, j) => (
-                          <Link
-                            key={j}
-                            to={`/documents/${s.document_id}?page=${s.page_start}`}
-                            title={s.snippet}
-                            className="rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-brand hover:bg-brand-soft"
-                          >
-                            📄 {s.title} · {pageText(s)}
-                          </Link>
-                        ))}
+                        {m.sources.map((s, j) => {
+                          const watchUrl = watchAtUrl(s)
+                          return (
+                            <span key={j} className="inline-flex flex-wrap items-center gap-1">
+                              <Link
+                                to={`/documents/${s.document_id}?page=${s.page_start}`}
+                                title={s.snippet}
+                                className="rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-brand hover:bg-brand-soft"
+                              >
+                                {s.source_type === 'youtube' ? '▶️' : '📄'} {s.title} · {pageText(s)}
+                              </Link>
+                              {watchUrl && (
+                                <a
+                                  href={watchUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-ink hover:bg-brand-soft hover:text-brand"
+                                >
+                                  Watch at this time ▶
+                                </a>
+                              )}
+                            </span>
+                          )
+                        })}
                       </div>
                     )}
                   </div>

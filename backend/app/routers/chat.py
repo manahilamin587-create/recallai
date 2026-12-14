@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.auth import get_current_user
 from app.config import PLAN_LIMITS
 from app.routers.documents import get_plan
+from app.routers.youtube import parse_segment_start_seconds
 from app.services.ai import AIUnavailable, embed_texts, generate_answer
 from app.supabase_client import supabase
 
@@ -59,8 +60,10 @@ def ai_usage(user_id: str, plan: str) -> dict:
     return {"ai_used": used, "ai_limit": PLAN_LIMITS[plan]["ai_requests_per_month"]}
 
 
-def page_label(match: dict) -> str:
+def page_label(match: dict, source_type: str = "pdf") -> str:
     start, end = match["page_start"], match["page_end"]
+    if source_type == "youtube":
+        return f"min. {start}" if start == end else f"min. {start}\u2013{end}"
     return f"p. {start}" if start == end else f"pp. {start}\u2013{end}"
 
 
@@ -178,7 +181,7 @@ def chat(body: ChatRequest, user=Depends(get_current_user)):
     try:
         query = (
             supabase.table("documents")
-            .select("id,title")
+            .select("id,title,source_type,source_url")
             .eq("user_id", user["id"])
             .eq("status", "ready")
         )
@@ -191,6 +194,7 @@ def chat(body: ChatRequest, user=Depends(get_current_user)):
         raise HTTPException(
             status_code=400, detail="Select at least one document that has finished processing."
         )
+    docs_by_id = {d["id"]: d for d in docs}
     titles = {d["id"]: d["title"] for d in docs}
 
     try:
@@ -210,7 +214,7 @@ def chat(body: ChatRequest, user=Depends(get_current_user)):
         )
         if matches:
             blocks = [
-                f"[Source {i}] Document: {titles.get(m['document_id'], 'Unknown')} | {page_label(m)}\n{m['content']}"
+                f"[Source {i}] Document: {titles.get(m['document_id'], 'Unknown')} | {page_label(m, docs_by_id.get(m['document_id'], {}).get('source_type', 'pdf'))}\n{m['content']}"
                 for i, m in enumerate(matches, start=1)
             ]
             system = SYSTEM_TEMPLATE.format(style=STYLES.get(body.style, STYLES["beginner"]))
@@ -245,7 +249,8 @@ def chat(body: ChatRequest, user=Depends(get_current_user)):
                     if n not in cited:
                         cited.append(n)
                     m = matches[n - 1]
-                    label = page_label(m)
+                    doc_info = docs_by_id.get(m["document_id"], {})
+                    label = page_label(m, doc_info.get("source_type", "pdf"))
                     if multiple_documents:
                         label = f"{titles.get(m['document_id'], 'Unknown')}, {label}"
                     labels.append(label)
@@ -255,16 +260,51 @@ def chat(body: ChatRequest, user=Depends(get_current_user)):
         if not cited:
             cited = [1, 2, 3][: len(matches)]
 
-        sources = [
-            {
-                "document_id": matches[n - 1]["document_id"],
-                "title": titles.get(matches[n - 1]["document_id"], "Unknown"),
-                "page_start": matches[n - 1]["page_start"],
-                "page_end": matches[n - 1]["page_end"],
-                "snippet": matches[n - 1]["content"][:200],
+        # Read real start timestamps from segment headers for cited YouTube pages
+        video_page_starts: dict[tuple[str, int], int] = {}
+        pages_by_video: dict[str, set[int]] = {}
+        for n in cited:
+            m = matches[n - 1]
+            doc_info = docs_by_id.get(m["document_id"], {})
+            if doc_info.get("source_type") == "youtube":
+                pages_by_video.setdefault(m["document_id"], set()).add(m["page_start"])
+        for doc_id, page_nums in pages_by_video.items():
+            try:
+                page_rows = (
+                    supabase.table("document_pages")
+                    .select("page_number,text")
+                    .eq("document_id", doc_id)
+                    .in_("page_number", list(page_nums))
+                    .execute()
+                    .data
+                )
+                for row in page_rows:
+                    secs = parse_segment_start_seconds(row.get("text", ""))
+                    if secs is not None:
+                        video_page_starts[(doc_id, row["page_number"])] = secs
+            except Exception:
+                pass
+
+        sources = []
+        for n in cited:
+            m = matches[n - 1]
+            doc_info = docs_by_id.get(m["document_id"], {})
+            source_type = doc_info.get("source_type") or "pdf"
+            source_item = {
+                "document_id": m["document_id"],
+                "title": titles.get(m["document_id"], "Unknown"),
+                "page_start": m["page_start"],
+                "page_end": m["page_end"],
+                "snippet": m["content"][:200],
+                "source_type": source_type,
             }
-            for n in cited
-        ]
+            if source_type == "youtube":
+                source_item["source_url"] = doc_info.get("source_url")
+                source_item["start_seconds"] = video_page_starts.get(
+                    (m["document_id"], m["page_start"]),
+                    max(0, (m["page_start"] - 1) * 60),
+                )
+            sources.append(source_item)
         result = {"answer": text, "found": True, "sources": sources}
 
     conversation_id = save_exchange(user["id"], body.conversation_id, body.question, body.style, result)

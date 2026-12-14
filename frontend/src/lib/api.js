@@ -32,6 +32,7 @@ export const api = {
     form.append('file', file)
     return request('/api/documents/upload', { method: 'POST', body: form })
   },
+  addYoutube: (url) => request('/api/youtube', json('POST', { url })),
   chat: (payload) => request('/api/chat', json('POST', payload)),
   listConversations: () => request('/api/conversations'),
   getConversation: (id) => request(`/api/conversations/${id}`),

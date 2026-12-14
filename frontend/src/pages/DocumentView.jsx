@@ -43,6 +43,7 @@ export default function DocumentView() {
     api.listSummaries(id).then((r) => setSummaries(r.summaries)).catch(() => {})
   }, [id])
 
+  const isVideo = data?.document?.source_type === 'youtube'
   const total = data?.pages.length || 0
   const current = data?.pages.find((p) => p.page_number === page)
 
@@ -93,10 +94,28 @@ export default function DocumentView() {
       {data && (
         <>
           <h1 className="mt-4 break-words text-3xl font-extrabold">{data.document.title}</h1>
-          <p className="mt-1 text-muted">{total} pages</p>
+          <div className="mt-1 flex flex-wrap items-center gap-3 text-muted">
+            <span>
+              {isVideo
+                ? `${total} one-minute ${total === 1 ? 'segment' : 'segments'}`
+                : `${total} pages`}
+            </span>
+            {isVideo && data.document.source_url && (
+              <a
+                href={data.document.source_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-semibold text-brand hover:underline"
+              >
+                Open on YouTube ↗
+              </a>
+            )}
+          </div>
 
           <div className="mt-6 flex gap-2">
-            <button onClick={() => setTab('pages')} className={tabClass('pages')}>Pages</button>
+            <button onClick={() => setTab('pages')} className={tabClass('pages')}>
+              {isVideo ? 'Segments' : 'Pages'}
+            </button>
             <button onClick={() => setTab('notes')} className={tabClass('notes')}>
               Summaries and notes ({summaries.length})
             </button>
@@ -118,7 +137,7 @@ export default function DocumentView() {
                 >
                   ← Previous
                 </button>
-                <span className="text-sm font-semibold">Page</span>
+                <span className="text-sm font-semibold">{isVideo ? 'Segment' : 'Page'}</span>
                 <input
                   type="number"
                   min="1"
@@ -137,9 +156,11 @@ export default function DocumentView() {
                 </button>
               </div>
               <div className="mt-6 rounded-2xl border border-line bg-card p-8 shadow-sm">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted">Page {page}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  {isVideo ? `Segment ${page}` : `Page ${page}`}
+                </p>
                 <p className="mt-3 whitespace-pre-wrap leading-relaxed">
-                  {current?.text || 'No text was found on this page.'}
+                  {current?.text || (isVideo ? 'No captions found in this segment.' : 'No text was found on this page.')}
                 </p>
               </div>
             </>
@@ -163,7 +184,7 @@ export default function DocumentView() {
                     </select>
                   </label>
                   <div className="text-sm font-semibold">
-                    Pages (optional)
+                    {isVideo ? 'Segments (optional)' : 'Pages (optional)'}
                     <div className="mt-1 flex items-center gap-2">
                       <input type="number" min="1" max={total} placeholder="from" value={pageFrom}
                         onChange={(e) => setPageFrom(e.target.value)} className={numberClass} />
@@ -201,7 +222,7 @@ export default function DocumentView() {
                         <span className="rounded-full bg-brand-soft px-3 py-1 text-brand">{labelOf(KINDS, s.kind)}</span>
                         <span className="rounded-full bg-page px-3 py-1 text-muted">{labelOf(STYLES, s.style)}</span>
                         <span className="rounded-full bg-page px-3 py-1 text-muted">
-                          pp. {s.page_from}–{s.page_to}
+                          {isVideo ? `min. ${s.page_from}–${s.page_to}` : `pp. ${s.page_from}–${s.page_to}`}
                         </span>
                         <span className="text-muted">{new Date(s.created_at).toLocaleString()}</span>
                       </div>
@@ -211,7 +232,7 @@ export default function DocumentView() {
                     </div>
                     {s.truncated && (
                       <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
-                        The page range was too long, so this covers pages {s.page_from}–{s.page_to} only.
+                        The range was too long, so this covers {isVideo ? 'segments' : 'pages'} {s.page_from}–{s.page_to} only.
                         Choose a shorter range to cover the rest.
                       </p>
                     )}

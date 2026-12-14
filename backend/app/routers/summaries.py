@@ -22,7 +22,7 @@ KINDS = {
 
 SYSTEM_TEMPLATE = """You are RecallAI, a study assistant.
 Use ONLY the text provided. Do not add outside knowledge. If the text has too little content for the task, say so briefly.
-Cite pages like [p. 12] after the statements they support.
+{cite_rule}
 Task: {kind}
 {style}
 Format the answer in Markdown."""
@@ -64,12 +64,14 @@ def create_summary(doc_id: str, body: SummaryRequest, user=Depends(get_current_u
         .execute()
         .data
     )
+    is_video = document.get("source_type") == "youtube"
+    unit_label = "Minute" if is_video else "Page"
     parts, total, last_page, truncated = [], 0, page_from, False
     for page in pages:
         text = (page["text"] or "").strip()
         if not text:
             continue
-        block = f"Page {page['page_number']}:\n{text}"
+        block = f"{unit_label} {page['page_number']}:\n{text}"
         if total + len(block) > MAX_CONTEXT_CHARS:
             truncated = True
             break
@@ -79,8 +81,15 @@ def create_summary(doc_id: str, body: SummaryRequest, user=Depends(get_current_u
     if not parts:
         raise HTTPException(status_code=400, detail="No text found in that page range.")
 
+    cite_rule = (
+        "Cite video segments like [min. 5] after the statements they support."
+        if is_video
+        else "Cite pages like [p. 12] after the statements they support."
+    )
     system = SYSTEM_TEMPLATE.format(
-        kind=KINDS[body.kind], style=STYLES.get(body.style, STYLES["beginner"])
+        cite_rule=cite_rule,
+        kind=KINDS[body.kind],
+        style=STYLES.get(body.style, STYLES["beginner"]),
     )
     try:
         content = generate_answer(system, "Text:\n\n" + "\n\n".join(parts))

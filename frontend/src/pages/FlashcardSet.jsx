@@ -208,7 +208,9 @@ export default function FlashcardSet() {
                       to={`/documents/${set.document_id}?page=${card.page}`}
                       className="mt-3 inline-block rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-brand hover:bg-brand-soft"
                     >
-                      📄 See page {card.page}
+                      {set.source_type === 'youtube'
+                        ? `▶️ See min. ${card.page}`
+                        : `📄 See page ${card.page}`}
                     </Link>
                   )}
 

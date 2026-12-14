@@ -212,6 +212,18 @@ def list_sets(user=Depends(get_current_user)):
 @router.get("/flashcard-sets/{set_id}")
 def get_set(set_id: str, user=Depends(get_current_user)):
     card_set = own_set(set_id, user["id"])
+    doc_rows = (
+        supabase.table("documents")
+        .select("source_type,source_url")
+        .eq("id", card_set["document_id"])
+        .eq("user_id", user["id"])
+        .execute()
+        .data
+        if card_set.get("document_id")
+        else []
+    )
+    card_set["source_type"] = (doc_rows[0].get("source_type") or "pdf") if doc_rows else "pdf"
+    card_set["source_url"] = doc_rows[0].get("source_url") if doc_rows else None
     cards = (
         supabase.table("flashcards")
         .select("*")
