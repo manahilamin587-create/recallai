@@ -263,6 +263,18 @@ def list_quizzes(user=Depends(get_current_user)):
 @router.get("/quizzes/{quiz_id}")
 def get_quiz(quiz_id: str, user=Depends(get_current_user)):
     quiz = own_quiz(quiz_id, user["id"])
+    doc_rows = (
+        supabase.table("documents")
+        .select("source_type,source_url")
+        .eq("id", quiz["document_id"])
+        .eq("user_id", user["id"])
+        .execute()
+        .data
+        if quiz.get("document_id")
+        else []
+    )
+    quiz["source_type"] = (doc_rows[0].get("source_type") or "pdf") if doc_rows else "pdf"
+    quiz["source_url"] = doc_rows[0].get("source_url") if doc_rows else None
     questions = (
         supabase.table("quiz_questions")
         .select("id,position,qtype,question,options,page,topic")
@@ -327,11 +339,23 @@ def submit_attempt(quiz_id: str, body: AttemptRequest, user=Depends(get_current_
         .execute()
         .data[0]
     )
+    doc_rows = (
+        supabase.table("documents")
+        .select("source_type,source_url")
+        .eq("id", quiz["document_id"])
+        .eq("user_id", user["id"])
+        .execute()
+        .data
+        if quiz.get("document_id")
+        else []
+    )
     return {
         "id": row["id"],
         "score": score,
         "total": len(questions),
         "document_id": quiz["document_id"],
+        "source_type": (doc_rows[0].get("source_type") or "pdf") if doc_rows else "pdf",
+        "source_url": doc_rows[0].get("source_url") if doc_rows else None,
         "results": results,
     }
 

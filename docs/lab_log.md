@@ -61,3 +61,9 @@
 - Mock upgrade and downgrade (no payment, no card details); plan stored per user and enforced on documents and AI requests
 - Plan switching can be switched off with ALLOW_DEMO_UPGRADE=false for a real deployment
 - Next: testing, deployment, security check, report and viva practice
+
+## Phase 1 (Extension): YouTube lecture summarizer (done)
+- Migration `007_youtube.sql` adds `source_type` (`pdf` | `youtube`) and `source_url` to `documents`
+- New backend endpoint `POST /api/youtube` extracts video IDs, fetches captions via `youtube-transcript-api`, groups them into one-minute `[mm:ss - mm:ss]` segments, enforces plan limits and duplicate checks, and indexes them like PDFs
+- Deleting a YouTube document skips Supabase Storage removal
+- Frontend Library adds a YouTube link input, `▶️` video cards with minute counts, DocumentView shows one-minute segments and an "Open on YouTube" link, and Chat/Quizzes/Flashcards display `min. N` citations with "Watch at this time" timestamp links in Chat
