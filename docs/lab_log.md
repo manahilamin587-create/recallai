@@ -77,3 +77,10 @@
 - Added browser-only Web Speech API helper (`frontend/src/lib/speech.js`) with feature detection, Roman Urdu / Urdu voice prioritization (`ur-PK` → `hi-IN` → `en-IN`), citation stripping for clean read-aloud, and navigation command matching
 - Ask AI (`Chat.jsx`): added microphone input with English (`en-US`) / Urdu (`ur-PK`) language picker, live transcript, stop button, optional auto-send, per-answer Read aloud / Stop buttons, read-aloud voice selector, and optional auto-read
 - Navigation bar (`AppShell.jsx`): added voice navigation button supporting Dashboard, Library, Ask AI / Chat, Quizzes, Flashcards, and Plans with recognized/unrecognized feedback banner and Chrome recommendation fallback for unsupported browsers
+
+## Phase 4 (Extension): Past-paper analyzer with photo folders, ZIP upload, priority notes & general AI tutor (done)
+- Migration `012_past_papers.sql` adds `documents.doc_kind` (`notes` | `past_paper`), allows `source_type = 'images'`, and creates `paper_analyses` with Row Level Security
+- Added `generate_vision_json` in `services/ai.py` using Gemini multimodal (`google-genai`) for reading past-paper photos and scanned PDF pages in batches of 5
+- New backend router `routers/papers.py`: upload folder/ZIP/images/PDFs as a past-paper pack, extract questions & compute topic weightage + High/Medium/Low priority ranking in code, generate priority-wise study notes with examples (English or Roman Urdu), General AI exam tutor with examples, original practice quiz generator, and cross-paper trends
+- Added optional "General AI + Examples" toggle in Ask AI (off by default so grounded mode stays the default)
+- New `/papers` page (`Papers.jsx`), Past Papers nav link, Library past-paper flag, and voice command `"past papers"`

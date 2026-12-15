@@ -92,3 +92,27 @@ def generate_json(system_instruction: str, prompt: str) -> str:
         attempts=3,
     )
     return (response.text or "").strip()
+
+
+def generate_vision_json(
+    system_instruction: str, prompt: str, images: list[tuple[bytes, str]]
+) -> str:
+    """Send text + image bytes to Gemini and return raw JSON text."""
+    client = _get_client()
+    parts = [prompt] + [
+        types.Part.from_bytes(data=img_bytes, mime_type=mime_type)
+        for img_bytes, mime_type in images
+    ]
+    response = _with_retry(
+        lambda: client.models.generate_content(
+            model=GEMINI_CHAT_MODEL,
+            contents=parts,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=0.2,
+                response_mime_type="application/json",
+            ),
+        ),
+        attempts=3,
+    )
+    return (response.text or "").strip()

@@ -1,7 +1,7 @@
 import uuid
 
 import fitz  # PyMuPDF
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 
 from app.auth import get_current_user
 from app.config import MAX_PAGES, MAX_UPLOAD_MB, PLAN_LIMITS
@@ -52,8 +52,10 @@ def list_documents(user=Depends(get_current_user)):
 def upload_document(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    doc_kind: str = Form(default="notes"),
     user=Depends(get_current_user),
 ):
+    kind = doc_kind if doc_kind in ("notes", "past_paper") else "notes"
     filename = file.filename or "document.pdf"
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
@@ -106,6 +108,7 @@ def upload_document(
                     "storage_path": storage_path,
                     "page_count": len(pages),
                     "status": "processing",
+                    "doc_kind": kind,
                 }
             )
             .execute()
@@ -152,7 +155,7 @@ def get_pages(doc_id: str, user=Depends(get_current_user)):
 @router.delete("/{doc_id}")
 def delete_document(doc_id: str, user=Depends(get_current_user)):
     document = own_document(doc_id, user["id"])
-    if document.get("source_type") != "youtube":
+    if document.get("source_type") not in ("youtube", "images"):
         supabase.storage.from_(BUCKET).remove([document["storage_path"]])
     supabase.table("documents").delete().eq("id", doc_id).execute()
     return {"deleted": doc_id}

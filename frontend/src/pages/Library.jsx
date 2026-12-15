@@ -13,6 +13,7 @@ export default function Library() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [isPastPaper, setIsPastPaper] = useState(false)
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [addingVideo, setAddingVideo] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -43,7 +44,7 @@ export default function Library() {
     setError('')
     setUploading(true)
     try {
-      await api.uploadDocument(file)
+      await api.uploadDocument(file, isPastPaper ? 'past_paper' : 'notes')
       await load()
     } catch (e) {
       setError(e.message)
@@ -171,6 +172,23 @@ export default function Library() {
           {uploading ? 'Uploading and reading your PDF...' : 'Drop a PDF here, or click to choose one'}
         </p>
         <p className="mt-1 text-sm text-muted">PDF files up to 20 MB with selectable text</p>
+        <label
+          onClick={(e) => e.stopPropagation()}
+          className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-page px-3.5 py-2 text-xs font-semibold text-ink"
+        >
+          <input
+            type="checkbox"
+            checked={isPastPaper}
+            onChange={(e) => setIsPastPaper(e.target.checked)}
+          />
+          <span>This is a past exam paper</span>
+        </label>
+        <p onClick={(e) => e.stopPropagation()} className="mt-2 text-xs text-muted">
+          Have a folder or ZIP of past paper photos?{' '}
+          <Link to="/papers" className="font-semibold text-brand hover:underline">
+            Upload them in Past Papers →
+          </Link>
+        </p>
       </div>
 
       {error && <p className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
@@ -197,17 +215,36 @@ export default function Library() {
       <div className="mt-6 grid gap-5 md:grid-cols-3">
         {documents.map((doc) => {
           const isVideo = doc.source_type === 'youtube'
+          const isImages = doc.source_type === 'images'
+          const isPaper = doc.doc_kind === 'past_paper'
           return (
           <div key={doc.id} className="rounded-2xl border border-line bg-card p-6 shadow-sm">
             <div className="flex items-start justify-between gap-3">
-              <div className="text-3xl">{isVideo ? '▶️' : '📄'}</div>
+              <div className="flex items-center gap-2">
+                <span className="text-3xl">{isVideo ? '▶️' : isImages ? '🖼️' : '📄'}</span>
+                {isPaper && (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                    📝 Past paper
+                  </span>
+                )}
+              </div>
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyle[doc.status] || statusStyle.ready}`}>
                 {doc.status}
               </span>
             </div>
             <h3 className="mt-3 break-words font-bold">{doc.title}</h3>
             <p className="mt-1 text-sm text-muted">
-              {doc.page_count} {isVideo ? (doc.page_count === 1 ? 'minute' : 'minutes') : 'pages'} · {new Date(doc.created_at).toLocaleDateString()}
+              {doc.page_count}{' '}
+              {isVideo
+                ? doc.page_count === 1
+                  ? 'minute'
+                  : 'minutes'
+                : isImages
+                  ? doc.page_count === 1
+                    ? 'photo'
+                    : 'photos'
+                  : 'pages'}{' '}
+              · {new Date(doc.created_at).toLocaleDateString()}
             </p>
             {doc.status === 'processing' && (
               <p className="mt-3 text-sm text-amber-800">
@@ -223,12 +260,21 @@ export default function Library() {
                   >
                     Ask
                   </Link>
-                  <Link
-                    to={`/documents/${doc.id}?tab=notes`}
-                    className="rounded-xl border border-brand bg-brand-soft px-3 py-2 text-center text-sm font-semibold text-brand hover:bg-brand hover:text-white"
-                  >
-                    Summarize
-                  </Link>
+                  {isPaper ? (
+                    <Link
+                      to={`/papers?doc=${doc.id}`}
+                      className="rounded-xl border border-brand bg-brand-soft px-3 py-2 text-center text-sm font-semibold text-brand hover:bg-brand hover:text-white"
+                    >
+                      Analyze
+                    </Link>
+                  ) : (
+                    <Link
+                      to={`/documents/${doc.id}?tab=notes`}
+                      className="rounded-xl border border-brand bg-brand-soft px-3 py-2 text-center text-sm font-semibold text-brand hover:bg-brand hover:text-white"
+                    >
+                      Summarize
+                    </Link>
+                  )}
                 </>
               )}
               {doc.status === 'failed' && (

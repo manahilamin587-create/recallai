@@ -116,6 +116,7 @@ export default function AppShell({ children }) {
               <NavLink to="/chat" className={linkClass}>Ask AI</NavLink>
               <NavLink to="/quizzes" className={linkClass}>Quizzes</NavLink>
               <NavLink to="/flashcards" className={linkClass}>Flashcards</NavLink>
+              <NavLink to="/papers" className={linkClass}>Past Papers</NavLink>
               <NavLink to="/plans" className={linkClass}>Plans</NavLink>
             </div>
           </div>

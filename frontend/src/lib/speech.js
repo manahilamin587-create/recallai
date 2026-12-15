@@ -565,7 +565,7 @@ export function speechErrorMessage(errorCode) {
 }
 
 export const VOICE_COMMANDS_HINT =
-  'dashboard, library, ask AI, chat, quizzes, flashcards, plans'
+  'dashboard, library, ask AI, chat, quizzes, flashcards, past papers, plans'
 
 export function matchNavCommand(rawTranscript) {
   const text = String(rawTranscript || '')
@@ -582,6 +582,7 @@ export function matchNavCommand(rawTranscript) {
     { match: /\b(ask\s*ai|chat|ask)\b/, path: '/chat', label: 'Ask AI' },
     { match: /\b(quizzes|quiz)\b/, path: '/quizzes', label: 'Quizzes' },
     { match: /\b(flashcards|flashcard|cards)\b/, path: '/flashcards', label: 'Flashcards' },
+    { match: /\b(past\s*papers?|papers?)\b/, path: '/papers', label: 'Past Papers' },
     { match: /\b(plans|plan|pricing)\b/, path: '/plans', label: 'Plans' },
   ]
 

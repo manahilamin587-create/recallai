@@ -61,11 +61,29 @@ export const api = {
   getPages: (id) => request(`/api/documents/${id}/pages`),
   deleteDocument: (id) => request(`/api/documents/${id}`, { method: 'DELETE' }),
   reindex: (id) => request(`/api/documents/${id}/index`, { method: 'POST' }),
-  uploadDocument: (file) => {
+  uploadDocument: (file, docKind = 'notes') => {
     const form = new FormData()
     form.append('file', file)
+    form.append('doc_kind', docKind)
     return request('/api/documents/upload', { method: 'POST', body: form })
   },
+  uploadPastPaperPack: (title, files) => {
+    const form = new FormData()
+    form.append('title', title || '')
+    for (const f of files) {
+      form.append('files', f)
+    }
+    return request('/api/past-papers/upload-pack', { method: 'POST', body: form })
+  },
+  analyzePaper: (docId) => request(`/api/documents/${docId}/paper-analysis`, { method: 'POST' }),
+  getPaperAnalysis: (docId) => request(`/api/documents/${docId}/paper-analysis`),
+  generatePriorityNotes: (analysisId, payload) =>
+    request(`/api/paper-analyses/${analysisId}/priority-notes`, json('POST', payload)),
+  askPaperTutor: (analysisId, payload) =>
+    request(`/api/paper-analyses/${analysisId}/tutor`, json('POST', payload)),
+  generatePaperPractice: (analysisId, count) =>
+    request(`/api/paper-analyses/${analysisId}/practice`, json('POST', { count })),
+  paperTrends: () => request('/api/paper-trends'),
   addYoutube: (url) => request('/api/youtube', json('POST', { url })),
   chat: (payload) => request('/api/chat', json('POST', payload)),
   listConversations: () => request('/api/conversations'),
