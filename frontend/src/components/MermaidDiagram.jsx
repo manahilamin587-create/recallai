@@ -10,13 +10,13 @@ function ensureMermaidInit() {
     securityLevel: 'strict',
     theme: 'base',
     themeVariables: {
-      primaryColor: '#eceeff',
-      primaryTextColor: '#1f2547',
-      primaryBorderColor: '#4255ff',
-      lineColor: '#4255ff',
+      primaryColor: '#eaeefe',
+      primaryTextColor: '#0a1033',
+      primaryBorderColor: '#000075',
+      lineColor: '#000075',
       secondaryColor: '#fff4d6',
-      tertiaryColor: '#e6f9f0',
-      fontFamily: 'ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+      tertiaryColor: '#e6f7f5',
+      fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
     },
   })
   initialized = true
