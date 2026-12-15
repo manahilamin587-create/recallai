@@ -43,4 +43,5 @@ Create `frontend/.env` and `backend/.env` from `.env.example` (never commit them
 - [x] Extension Phase 3.1: Spaced repetition flashcards (SM-2 scheduling + Due Today queue)
 - [x] Extension Phase 3.2: Rule-based Revision Planner with interactive calendar, reminders & .ics export
 - [x] Extension Phase 3.3: Timed Mock Exams with countdown timer, auto-submit & per-topic breakdown
+- [x] Extension: Global Opportunities & Career Prep (international exchange/universities, multi-city internships & interview prep)
 - [ ] Phase 4: plan limits, testing, deployment

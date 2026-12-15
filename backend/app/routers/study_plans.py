@@ -71,14 +71,37 @@ def create_study_plan(body: CreateStudyPlanRequest, user=Depends(get_current_use
     if days_ahead > 120:
         raise HTTPException(status_code=400, detail="Exam date cannot be more than 120 days ahead.")
 
-    # Gather weak quiz topics
-    attempts = (
-        supabase.table("quiz_attempts")
-        .select("answers")
-        .eq("user_id", uid)
-        .execute()
-        .data
-    )
+    selected_doc_ids = [d for d in (body.document_ids or []) if d]
+
+    # Gather weak quiz topics (scoped to selected documents when provided)
+    if selected_doc_ids:
+        matching_quizzes = (
+            supabase.table("quizzes")
+            .select("id")
+            .eq("user_id", uid)
+            .in_("document_id", selected_doc_ids)
+            .execute()
+            .data
+        )
+        quiz_ids = [q["id"] for q in matching_quizzes]
+        attempts = (
+            supabase.table("quiz_attempts")
+            .select("answers")
+            .eq("user_id", uid)
+            .in_("quiz_id", quiz_ids)
+            .execute()
+            .data
+            if quiz_ids
+            else []
+        )
+    else:
+        attempts = (
+            supabase.table("quiz_attempts")
+            .select("answers")
+            .eq("user_id", uid)
+            .execute()
+            .data
+        )
     has_quiz_history = len(attempts) > 0
     topic_scores = defaultdict(lambda: {"correct": 0, "total": 0})
     for a in attempts:
@@ -98,15 +121,37 @@ def create_study_plan(body: CreateStudyPlanRequest, user=Depends(get_current_use
         if v["total"] > 0 and round(100 * v["correct"] / v["total"]) < 90
     ]
 
-    # Gather difficult flashcards by topic
-    cards = (
-        supabase.table("flashcards")
-        .select("topic,difficult")
-        .eq("user_id", uid)
-        .eq("difficult", True)
-        .execute()
-        .data
-    )
+    # Gather difficult flashcards by topic (scoped to selected documents when provided)
+    if selected_doc_ids:
+        matching_sets = (
+            supabase.table("flashcard_sets")
+            .select("id")
+            .eq("user_id", uid)
+            .in_("document_id", selected_doc_ids)
+            .execute()
+            .data
+        )
+        set_ids = [s["id"] for s in matching_sets]
+        cards = (
+            supabase.table("flashcards")
+            .select("topic,difficult")
+            .eq("user_id", uid)
+            .eq("difficult", True)
+            .in_("set_id", set_ids)
+            .execute()
+            .data
+            if set_ids
+            else []
+        )
+    else:
+        cards = (
+            supabase.table("flashcards")
+            .select("topic,difficult")
+            .eq("user_id", uid)
+            .eq("difficult", True)
+            .execute()
+            .data
+        )
     diff_counts = defaultdict(int)
     for c in cards:
         t = (c.get("topic") or "").strip()
@@ -116,8 +161,8 @@ def create_study_plan(body: CreateStudyPlanRequest, user=Depends(get_current_use
 
     # Gather topics from selected documents + any past-paper analyses on those documents
     doc_query = supabase.table("documents").select("id,title").eq("user_id", uid).eq("status", "ready")
-    if body.document_ids:
-        doc_query = doc_query.in_("id", body.document_ids)
+    if selected_doc_ids:
+        doc_query = doc_query.in_("id", selected_doc_ids)
     docs = doc_query.execute().data
 
     doc_topics = []

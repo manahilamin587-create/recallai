@@ -148,6 +148,13 @@ export const api = {
   getStudyPlan: (id) => request(`/api/study-plans/${id}`),
   updateStudyTask: (id, done) => request(`/api/study-tasks/${id}`, json('PATCH', { done })),
   deleteStudyPlan: (id) => request(`/api/study-plans/${id}`, { method: 'DELETE' }),
+  opportunityProfile: () => request('/api/opportunities/profile'),
+  recommendUniversities: (payload) =>
+    request('/api/opportunities/universities', json('POST', payload)),
+  recommendInternships: (payload) =>
+    request('/api/opportunities/internships', json('POST', payload)),
+  prepareOpportunity: (payload) => request('/api/opportunities/prepare', json('POST', payload)),
+  deleteSavedOpportunity: (id) => request(`/api/opportunities/saved/${id}`, { method: 'DELETE' }),
   listPlans: () => request('/api/plans'),
   changePlan: (plan) => request('/api/plan', json('POST', { plan })),
 }
