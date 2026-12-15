@@ -20,9 +20,27 @@ STYLES = {
     "detailed": "Give a detailed, thorough explanation.",
     "example": "Explain mainly through concrete examples.",
     "exam": "Answer in an exam-oriented way: key points first, then the definitions worth remembering.",
-    "urdu": "Write the answer in Urdu using Urdu script. Keep technical terms in English where it helps understanding. Keep citations exactly as instructed.",
-    "roman_urdu": "Write the answer in Roman Urdu (Urdu written in English letters). Keep technical terms in English. Keep citations exactly as instructed.",
+    "roman_urdu": "Write the entire explanation in natural conversational Roman Urdu (Urdu written in English/Latin letters, e.g., 'Ye concept is liye important hai kyunke...'). Do NOT write in Urdu/Arabic script and do NOT reply in pure English. Keep technical terms in English and keep citations exactly as instructed.",
+    "urdu": "Write the entire explanation in natural conversational Roman Urdu (Urdu written in English/Latin letters, e.g., 'Ye concept is liye important hai kyunke...'). Do NOT write in Urdu/Arabic script and do NOT reply in pure English. Keep technical terms in English and keep citations exactly as instructed.",
 }
+
+ROMAN_URDU_RULE = (
+    "IMPORTANT: Write your entire response in natural conversational Roman Urdu "
+    "(Urdu written in English/Latin letters, e.g., 'Ye concept is liye zaroori hai kyunke...'). "
+    "Do NOT use Urdu/Arabic script and do NOT reply in pure English. "
+    "Keep technical terms in English and keep citations exactly as instructed."
+)
+
+
+def build_style_instruction(style: str, language: Optional[str] = None) -> tuple[str, bool]:
+    use_roman_urdu = (language or "").lower() in ("roman_urdu", "urdu") or style in ("roman_urdu", "urdu")
+    if use_roman_urdu:
+        base_style = style if style not in ("roman_urdu", "urdu") else "beginner"
+        extra = STYLES.get(base_style, STYLES["beginner"])
+        if base_style == "simple":
+            extra = "Use short, simple sentences that are easy to follow."
+        return f"{extra} {ROMAN_URDU_RULE}", True
+    return STYLES.get(style, STYLES["beginner"]), False
 
 SYSTEM_TEMPLATE = """You are RecallAI, a study assistant.
 Answer the student's question using ONLY the numbered context sources provided.
@@ -40,6 +58,7 @@ class ChatRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
     document_ids: Optional[list[str]] = None
     style: str = "beginner"
+    language: Optional[str] = None
     conversation_id: Optional[str] = None
 
 
@@ -219,8 +238,18 @@ def chat(body: ChatRequest, user=Depends(get_current_user)):
                 f"[Source {i}] Document: {titles.get(m['document_id'], 'Unknown')} | {page_label(m, docs_by_id.get(m['document_id'], {}).get('source_type', 'pdf'))}\n{m['content']}"
                 for i, m in enumerate(matches, start=1)
             ]
-            system = SYSTEM_TEMPLATE.format(style=STYLES.get(body.style, STYLES["beginner"]))
-            prompt = "Context sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {body.question}"
+            style_instruction, is_roman_urdu = build_style_instruction(body.style, body.language)
+            system = SYSTEM_TEMPLATE.format(style=style_instruction)
+            lang_reminder = (
+                "\n\nReminder: Write the full answer in Roman Urdu (Urdu using English letters, keeping technical terms in English)."
+                if is_roman_urdu
+                else ""
+            )
+            prompt = (
+                "Context sources:\n\n"
+                + "\n\n".join(blocks)
+                + f"\n\nQuestion: {body.question}{lang_reminder}"
+            )
             answer = generate_answer(system, prompt)
         else:
             answer = "NOT_FOUND"
@@ -309,5 +338,6 @@ def chat(body: ChatRequest, user=Depends(get_current_user)):
             sources.append(source_item)
         result = {"answer": text, "found": True, "sources": sources}
 
-    conversation_id = save_exchange(user["id"], body.conversation_id, body.question, body.style, result)
+    saved_style = "roman_urdu" if (body.language or "").lower() in ("roman_urdu", "urdu") else body.style
+    conversation_id = save_exchange(user["id"], body.conversation_id, body.question, saved_style, result)
     return {**result, "conversation_id": conversation_id, **used}

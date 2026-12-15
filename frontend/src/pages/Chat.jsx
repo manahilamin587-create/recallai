@@ -3,7 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom'
 import AppShell from '../components/AppShell.jsx'
 import { api } from '../lib/api'
 import {
+  getSortedVoices,
   getSpeechRecognition,
+  hasUrduCapableVoice,
   isSpeechRecognitionSupported,
   isSpeechSynthesisSupported,
   speakText,
@@ -13,12 +15,10 @@ import {
 
 const STYLES = [
   ['beginner', 'Beginner-friendly'],
-  ['simple', 'Simple English'],
+  ['simple', 'Simple'],
   ['detailed', 'Detailed'],
   ['example', 'Example-based'],
   ['exam', 'Exam-oriented'],
-  ['urdu', 'Urdu'],
-  ['roman_urdu', 'Roman Urdu'],
 ]
 
 function pageText(source) {
@@ -54,6 +54,7 @@ export default function Chat() {
   const [documents, setDocuments] = useState([])
   const [selected, setSelected] = useState([])
   const [style, setStyle] = useState('beginner')
+  const [language, setLanguage] = useState('english')
   const [messages, setMessages] = useState([])
   const [conversations, setConversations] = useState([])
   const [conversationId, setConversationId] = useState(null)
@@ -65,6 +66,8 @@ export default function Chat() {
   const [listening, setListening] = useState(false)
   const [autoSend, setAutoSend] = useState(false)
   const [autoRead, setAutoRead] = useState(false)
+  const [voices, setVoices] = useState([])
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState('')
   const [speakingIndex, setSpeakingIndex] = useState(null)
   const [voiceError, setVoiceError] = useState('')
 
@@ -73,8 +76,10 @@ export default function Chat() {
   const transcriptRef = useRef('')
   const autoSendRef = useRef(false)
   const autoReadRef = useRef(false)
+  const selectedVoiceRef = useRef('')
   const selectedRef = useRef([])
   const styleRef = useRef('beginner')
+  const languageRef = useRef('english')
   const conversationIdRef = useRef(null)
   const loadingRef = useRef(false)
   const limitReachedRef = useRef(false)
@@ -115,12 +120,30 @@ export default function Chat() {
   }, [autoRead])
 
   useEffect(() => {
+    selectedVoiceRef.current = selectedVoiceURI
+  }, [selectedVoiceURI])
+
+  useEffect(() => {
+    if (!speechSynthSupported) return
+    const loadVoices = () => setVoices(getSortedVoices())
+    loadVoices()
+    window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices)
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices)
+    }
+  }, [speechSynthSupported])
+
+  useEffect(() => {
     selectedRef.current = selected
   }, [selected])
 
   useEffect(() => {
     styleRef.current = style
   }, [style])
+
+  useEffect(() => {
+    languageRef.current = language
+  }, [language])
 
   useEffect(() => {
     conversationIdRef.current = conversationId
@@ -158,14 +181,26 @@ export default function Chat() {
     try {
       const result = await api.getConversation(id)
       setConversationId(id)
+      const isSavedRoman =
+        result.conversation.style === 'roman_urdu' || result.conversation.style === 'urdu'
+      const convLang = isSavedRoman ? 'roman_urdu' : 'english'
+      const convStyle = isSavedRoman ? 'beginner' : result.conversation.style || 'beginner'
       setMessages(
         result.messages.map((m) =>
           m.role === 'user'
             ? { role: 'user', text: m.content }
-            : { role: 'assistant', text: m.content, found: m.found, sources: m.sources || [] }
+            : {
+                role: 'assistant',
+                text: m.content,
+                found: m.found,
+                sources: m.sources || [],
+                style: convStyle,
+                language: convLang,
+              }
         )
       )
-      if (result.conversation.style) setStyle(result.conversation.style)
+      setLanguage(convLang)
+      setStyle(convStyle)
     } catch (err) {
       setError(err.message)
     }
@@ -182,7 +217,7 @@ export default function Chat() {
     }
   }
 
-  function handleSpeak(index, text) {
+  function handleSpeak(index, text, msgStyle = '', msgLang = '') {
     if (!speechSynthSupported) return
     if (speakingIndex === index) {
       stopSpeaking()
@@ -191,6 +226,9 @@ export default function Chat() {
     }
     setSpeakingIndex(index)
     const started = speakText(text, {
+      style: msgStyle || styleRef.current,
+      language: msgLang,
+      preferredVoiceURI: selectedVoiceRef.current,
       onEnd: () => setSpeakingIndex((cur) => (cur === index ? null : cur)),
       onError: () => setSpeakingIndex((cur) => (cur === index ? null : cur)),
     })
@@ -271,10 +309,13 @@ export default function Chat() {
     setLoading(true)
     loadingRef.current = true
     try {
+      const usedStyle = styleRef.current
+      const usedLanguage = languageRef.current
       const result = await api.chat({
         question: text,
         document_ids: selectedRef.current,
-        style: styleRef.current,
+        style: usedStyle,
+        language: usedLanguage,
         conversation_id: conversationIdRef.current,
       })
       let assistantIdx = -1
@@ -282,7 +323,14 @@ export default function Chat() {
         assistantIdx = m.length
         return [
           ...m,
-          { role: 'assistant', text: result.answer, found: result.found, sources: result.sources },
+          {
+            role: 'assistant',
+            text: result.answer,
+            found: result.found,
+            sources: result.sources,
+            style: usedStyle,
+            language: usedLanguage,
+          },
         ]
       })
       setUsage((u) => ({ ...u, ai_used: result.ai_used, ai_limit: result.ai_limit }))
@@ -291,7 +339,7 @@ export default function Chat() {
         loadHistory()
       }
       if (autoReadRef.current && speechSynthSupported && result.answer) {
-        setTimeout(() => handleSpeak(assistantIdx, result.answer), 0)
+        setTimeout(() => handleSpeak(assistantIdx, result.answer, usedStyle, usedLanguage), 0)
       }
     } catch (err) {
       setError(err.message)
@@ -376,11 +424,37 @@ export default function Chat() {
           </div>
 
           <div className="rounded-2xl border border-line bg-card p-5">
-            <h2 className="font-bold">Explanation style</h2>
+            <h2 className="font-bold">Answer language</h2>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setLanguage('english')}
+                className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                  language === 'english'
+                    ? 'bg-brand text-white'
+                    : 'border border-line bg-white text-ink hover:bg-brand-soft'
+                }`}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage('roman_urdu')}
+                className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                  language === 'roman_urdu'
+                    ? 'bg-brand text-white'
+                    : 'border border-line bg-white text-ink hover:bg-brand-soft'
+                }`}
+              >
+                Roman Urdu
+              </button>
+            </div>
+
+            <h2 className="mt-4 font-bold">Explanation style</h2>
             <select
               value={style}
               onChange={(e) => setStyle(e.target.value)}
-              className="mt-3 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand"
+              className="mt-2 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand"
             >
               {STYLES.map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
@@ -435,7 +509,7 @@ export default function Chat() {
                       <div className="mt-2 flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => handleSpeak(i, m.text)}
+                          onClick={() => handleSpeak(i, m.text, m.style, m.language)}
                           className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold text-ink hover:bg-page"
                         >
                           {speakingIndex === i ? '⏹ Stop reading' : '🔊 Read aloud'}
@@ -489,6 +563,35 @@ export default function Chat() {
           )}
 
           <div className="border-t border-line p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-line bg-page p-1 text-xs font-semibold">
+                <span className="px-2 text-muted">Reply in:</span>
+                <button
+                  type="button"
+                  onClick={() => setLanguage('english')}
+                  className={`rounded-lg px-3 py-1 transition ${
+                    language === 'english' ? 'bg-brand text-white' : 'text-ink hover:bg-brand-soft'
+                  }`}
+                >
+                  English
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLanguage('roman_urdu')}
+                  className={`rounded-lg px-3 py-1 transition ${
+                    language === 'roman_urdu' ? 'bg-brand text-white' : 'text-ink hover:bg-brand-soft'
+                  }`}
+                >
+                  Roman Urdu
+                </button>
+              </div>
+              {language === 'roman_urdu' && (
+                <span className="text-xs text-brand font-medium">
+                  Roman Urdu answers read aloud in Hindi/Urdu pronunciation
+                </span>
+              )}
+            </div>
+
             <form onSubmit={send} className="flex flex-wrap gap-2 sm:flex-nowrap sm:gap-3">
               <input
                 dir="auto"
@@ -557,16 +660,40 @@ export default function Chat() {
                 <span>Voice input is not supported in this browser (Chrome is recommended).</span>
               )}
               {speechSynthSupported && (
-                <label className="flex cursor-pointer items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={autoRead}
-                    onChange={(e) => setAutoRead(e.target.checked)}
-                  />
-                  <span>Read answers aloud automatically</span>
-                </label>
+                <>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={autoRead}
+                      onChange={(e) => setAutoRead(e.target.checked)}
+                    />
+                    <span>Read answers aloud automatically</span>
+                  </label>
+                  {voices.length > 0 && (
+                    <label className="flex items-center gap-1.5">
+                      <span>Read voice:</span>
+                      <select
+                        value={selectedVoiceURI}
+                        onChange={(e) => setSelectedVoiceURI(e.target.value)}
+                        className="max-w-[14rem] rounded-lg border border-line bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand"
+                      >
+                        <option value="">Auto (Urdu / Hindi / English)</option>
+                        {voices.map((v) => (
+                          <option key={v.voiceURI} value={v.voiceURI}>
+                            {v.name} ({v.lang})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </>
               )}
             </div>
+            {speechSynthSupported && voices.length > 0 && language === 'roman_urdu' && !hasUrduCapableVoice(voices) && (
+              <p className="mt-1.5 text-[11px] text-amber-800">
+                Tip: Your browser does not have an Urdu/Hindi/South-Asian voice installed. For natural Urdu/Hindi pronunciation, open RecallAI in Microsoft Edge (built-in Urdu Pakistan voices) or Chrome with Google हिन्दी.
+              </p>
+            )}
             {speechRecSupported && (
               <p className="mt-1.5 text-[11px] text-muted">
                 Speech is processed by your browser — audio is never recorded or uploaded.

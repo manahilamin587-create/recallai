@@ -68,12 +68,12 @@
 - Deleting a YouTube document skips Supabase Storage removal
 - Frontend Library adds a YouTube link input, `▶️` video cards with minute counts, DocumentView shows one-minute segments and an "Open on YouTube" link, and Chat/Quizzes/Flashcards display `min. N` citations with "Watch at this time" timestamp links in Chat
 
-## Phase 2.1 (Extension): Urdu and Roman Urdu explanation styles (done)
-- Added `urdu` (Urdu script with English technical terms) and `roman_urdu` styles to `STYLES` in `chat.py` (automatically shared by Chat, Summaries, and Flashcards)
-- Added Urdu and Roman Urdu options to style dropdowns in Ask AI, Summaries, and Flashcards
+## Phase 2.1 (Extension): Roman Urdu explanation style (done)
+- Added `roman_urdu` style (Urdu in English letters with English technical terms; `urdu` kept as a backward-compatible alias) to `STYLES` in `chat.py` (automatically shared by Chat, Summaries, and Flashcards)
+- Added Roman Urdu option to style dropdowns in Ask AI, Summaries, and Flashcards
 - Added `dir="auto"` to answer, summary, and flashcard containers plus RTL-aware list indentation in `index.css`
 
 ## Phase 2.2 (Extension): Voice commands and read aloud (done)
-- Added browser-only Web Speech API helper (`frontend/src/lib/speech.js`) with feature detection, Urdu/English language detection for read-aloud, and navigation command matching
-- Ask AI (`Chat.jsx`): added microphone input with English (`en-US`) / Urdu (`ur-PK`) language picker, live transcript, stop button, optional auto-send, per-answer Read aloud / Stop buttons, and optional auto-read
+- Added browser-only Web Speech API helper (`frontend/src/lib/speech.js`) with feature detection, Roman Urdu / Urdu voice prioritization (`ur-PK` → `hi-IN` → `en-IN`), citation stripping for clean read-aloud, and navigation command matching
+- Ask AI (`Chat.jsx`): added microphone input with English (`en-US`) / Urdu (`ur-PK`) language picker, live transcript, stop button, optional auto-send, per-answer Read aloud / Stop buttons, read-aloud voice selector, and optional auto-read
 - Navigation bar (`AppShell.jsx`): added voice navigation button supporting Dashboard, Library, Ask AI / Chat, Quizzes, Flashcards, and Plans with recognized/unrecognized feedback banner and Chrome recommendation fallback for unsupported browsers
