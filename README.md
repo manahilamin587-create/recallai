@@ -37,4 +37,5 @@ Create `frontend/.env` and `backend/.env` from `.env.example` (never commit them
 - [x] Phase 3: quizzes, flashcards, dashboard
 - [x] Extension Phase 1: YouTube lecture summarizer with timestamp citations
 - [x] Extension Phase 2.1: Urdu and Roman Urdu explanation styles with RTL support
+- [x] Extension Phase 2.2: Voice input, read aloud, and voice navigation (Web Speech API)
 - [ ] Phase 4: plan limits, testing, deployment

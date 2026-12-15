@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import AppShell from '../components/AppShell.jsx'
 import { api } from '../lib/api'
+import {
+  getSpeechRecognition,
+  isSpeechRecognitionSupported,
+  isSpeechSynthesisSupported,
+  speakText,
+  speechErrorMessage,
+  stopSpeaking,
+} from '../lib/speech'
 
 const STYLES = [
   ['beginner', 'Beginner-friendly'],
@@ -53,7 +61,26 @@ export default function Chat() {
   const [loading, setLoading] = useState(false)
   const [usage, setUsage] = useState(null)
   const [error, setError] = useState('')
+  const [speechLang, setSpeechLang] = useState('en-US')
+  const [listening, setListening] = useState(false)
+  const [autoSend, setAutoSend] = useState(false)
+  const [autoRead, setAutoRead] = useState(false)
+  const [speakingIndex, setSpeakingIndex] = useState(null)
+  const [voiceError, setVoiceError] = useState('')
+
   const bottomRef = useRef(null)
+  const recognitionRef = useRef(null)
+  const transcriptRef = useRef('')
+  const autoSendRef = useRef(false)
+  const autoReadRef = useRef(false)
+  const selectedRef = useRef([])
+  const styleRef = useRef('beginner')
+  const conversationIdRef = useRef(null)
+  const loadingRef = useRef(false)
+  const limitReachedRef = useRef(false)
+
+  const speechRecSupported = isSpeechRecognitionSupported()
+  const speechSynthSupported = isSpeechSynthesisSupported()
 
   function loadHistory() {
     api.listConversations().then((r) => setConversations(r.conversations)).catch(() => {})
@@ -79,6 +106,37 @@ export default function Chat() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, loading])
 
+  useEffect(() => {
+    autoSendRef.current = autoSend
+  }, [autoSend])
+
+  useEffect(() => {
+    autoReadRef.current = autoRead
+  }, [autoRead])
+
+  useEffect(() => {
+    selectedRef.current = selected
+  }, [selected])
+
+  useEffect(() => {
+    styleRef.current = style
+  }, [style])
+
+  useEffect(() => {
+    conversationIdRef.current = conversationId
+  }, [conversationId])
+
+  useEffect(() => {
+    loadingRef.current = loading
+  }, [loading])
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.abort?.()
+      stopSpeaking()
+    }
+  }, [])
+
   function toggle(id) {
     setSelected((current) =>
       current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
@@ -86,12 +144,16 @@ export default function Chat() {
   }
 
   function newChat() {
+    stopSpeaking()
+    setSpeakingIndex(null)
     setConversationId(null)
     setMessages([])
     setError('')
   }
 
   async function openConversation(id) {
+    stopSpeaking()
+    setSpeakingIndex(null)
     setError('')
     try {
       const result = await api.getConversation(id)
@@ -120,37 +182,132 @@ export default function Chat() {
     }
   }
 
-  async function send(e) {
-    e.preventDefault()
-    const text = question.trim()
-    if (!text || loading) return
+  function handleSpeak(index, text) {
+    if (!speechSynthSupported) return
+    if (speakingIndex === index) {
+      stopSpeaking()
+      setSpeakingIndex(null)
+      return
+    }
+    setSpeakingIndex(index)
+    const started = speakText(text, {
+      onEnd: () => setSpeakingIndex((cur) => (cur === index ? null : cur)),
+      onError: () => setSpeakingIndex((cur) => (cur === index ? null : cur)),
+    })
+    if (!started) setSpeakingIndex(null)
+  }
+
+  function stopListening() {
+    recognitionRef.current?.stop?.()
+  }
+
+  function startListening() {
+    const Recognition = getSpeechRecognition()
+    if (!Recognition) return
+    setVoiceError('')
+    stopSpeaking()
+    setSpeakingIndex(null)
+
+    const recognition = new Recognition()
+    recognition.lang = speechLang
+    recognition.interimResults = true
+    recognition.continuous = false
+    transcriptRef.current = ''
+    recognitionRef.current = recognition
+
+    recognition.onstart = () => {
+      setListening(true)
+    }
+
+    recognition.onresult = (event) => {
+      const combined = Array.from(event.results)
+        .map((r) => r[0]?.transcript || '')
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      transcriptRef.current = combined
+      setQuestion(combined)
+    }
+
+    recognition.onerror = (event) => {
+      const msg = speechErrorMessage(event.error)
+      if (msg) setVoiceError(msg)
+      setListening(false)
+    }
+
+    recognition.onend = () => {
+      setListening(false)
+      recognitionRef.current = null
+      const spoken = transcriptRef.current.trim()
+      if (
+        autoSendRef.current &&
+        spoken.length >= 3 &&
+        selectedRef.current.length > 0 &&
+        !loadingRef.current &&
+        !limitReachedRef.current
+      ) {
+        sendQuestion(spoken)
+      }
+    }
+
+    try {
+      recognition.start()
+    } catch {
+      setListening(false)
+      setVoiceError('Could not start the microphone. Please try again.')
+    }
+  }
+
+  async function sendQuestion(rawText) {
+    const text = rawText.trim()
+    if (!text || loadingRef.current || selectedRef.current.length === 0 || limitReachedRef.current) return
+    transcriptRef.current = ''
     setError('')
+    setVoiceError('')
+    stopSpeaking()
+    setSpeakingIndex(null)
     setMessages((m) => [...m, { role: 'user', text }])
     setQuestion('')
     setLoading(true)
+    loadingRef.current = true
     try {
       const result = await api.chat({
         question: text,
-        document_ids: selected,
-        style,
-        conversation_id: conversationId,
+        document_ids: selectedRef.current,
+        style: styleRef.current,
+        conversation_id: conversationIdRef.current,
       })
-      setMessages((m) => [
-        ...m,
-        { role: 'assistant', text: result.answer, found: result.found, sources: result.sources },
-      ])
+      let assistantIdx = -1
+      setMessages((m) => {
+        assistantIdx = m.length
+        return [
+          ...m,
+          { role: 'assistant', text: result.answer, found: result.found, sources: result.sources },
+        ]
+      })
       setUsage((u) => ({ ...u, ai_used: result.ai_used, ai_limit: result.ai_limit }))
       if (result.conversation_id) {
         setConversationId(result.conversation_id)
         loadHistory()
       }
+      if (autoReadRef.current && speechSynthSupported && result.answer) {
+        setTimeout(() => handleSpeak(assistantIdx, result.answer), 0)
+      }
     } catch (err) {
       setError(err.message)
     }
     setLoading(false)
+    loadingRef.current = false
   }
 
-  const limitReached = usage && usage.ai_used >= usage.ai_limit
+  async function send(e) {
+    e.preventDefault()
+    if (listening) stopListening()
+    await sendQuestion(question)
+  }
+
+  const limitReached = Boolean(usage && usage.ai_used >= usage.ai_limit)
+  limitReachedRef.current = limitReached
 
   return (
     <AppShell>
@@ -274,6 +431,17 @@ export default function Chat() {
                     }`}
                   >
                     <p dir="auto" className="whitespace-pre-wrap leading-relaxed">{renderText(m.text)}</p>
+                    {speechSynthSupported && (
+                      <div className="mt-2 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSpeak(i, m.text)}
+                          className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold text-ink hover:bg-page"
+                        >
+                          {speakingIndex === i ? '⏹ Stop reading' : '🔊 Read aloud'}
+                        </button>
+                      </div>
+                    )}
                     {m.sources?.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-2">
                         {m.sources.map((s, j) => {
@@ -311,27 +479,100 @@ export default function Chat() {
           </div>
 
           {error && <p className="mx-6 mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {voiceError && (
+            <p className="mx-6 mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{voiceError}</p>
+          )}
           {limitReached && (
             <p className="mx-6 mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
               You have used all your AI requests for this month.
             </p>
           )}
 
-          <form onSubmit={send} className="flex gap-3 border-t border-line p-4">
-            <input
-              dir="auto"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder={selected.length === 0 ? 'Tick at least one document first' : 'Ask a question...'}
-              className="flex-1 rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none placeholder:text-muted focus:border-brand"
-            />
-            <button
-              disabled={loading || selected.length === 0 || limitReached}
-              className="rounded-xl bg-brand px-6 py-3 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
-            >
-              Ask
-            </button>
-          </form>
+          <div className="border-t border-line p-4">
+            <form onSubmit={send} className="flex flex-wrap gap-2 sm:flex-nowrap sm:gap-3">
+              <input
+                dir="auto"
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder={
+                  listening
+                    ? 'Listening...'
+                    : selected.length === 0
+                      ? 'Tick at least one document first'
+                      : 'Ask a question...'
+                }
+                className="min-w-0 flex-1 rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none placeholder:text-muted focus:border-brand"
+              />
+              {speechRecSupported && (
+                <button
+                  type="button"
+                  onClick={listening ? stopListening : startListening}
+                  disabled={loading || selected.length === 0 || limitReached}
+                  title={listening ? 'Stop listening' : 'Speak your question'}
+                  className={`rounded-xl border px-4 py-3 text-sm font-semibold transition disabled:opacity-50 ${
+                    listening
+                      ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
+                      : 'border-line bg-white text-ink hover:bg-brand-soft'
+                  }`}
+                >
+                  {listening ? '⏹ Stop' : '🎤'}
+                </button>
+              )}
+              <button
+                disabled={loading || selected.length === 0 || limitReached}
+                className="rounded-xl bg-brand px-6 py-3 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+              >
+                Ask
+              </button>
+            </form>
+
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+              {speechRecSupported ? (
+                <>
+                  {listening && (
+                    <span className="font-semibold text-red-600">● Listening...</span>
+                  )}
+                  <label className="flex items-center gap-1.5">
+                    <span>Voice language:</span>
+                    <select
+                      value={speechLang}
+                      onChange={(e) => setSpeechLang(e.target.value)}
+                      disabled={listening}
+                      className="rounded-lg border border-line bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand"
+                    >
+                      <option value="en-US">English (en-US)</option>
+                      <option value="ur-PK">Urdu (ur-PK)</option>
+                    </select>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={autoSend}
+                      onChange={(e) => setAutoSend(e.target.checked)}
+                    />
+                    <span>Send automatically when I stop speaking</span>
+                  </label>
+                </>
+              ) : (
+                <span>Voice input is not supported in this browser (Chrome is recommended).</span>
+              )}
+              {speechSynthSupported && (
+                <label className="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={autoRead}
+                    onChange={(e) => setAutoRead(e.target.checked)}
+                  />
+                  <span>Read answers aloud automatically</span>
+                </label>
+              )}
+            </div>
+            {speechRecSupported && (
+              <p className="mt-1.5 text-[11px] text-muted">
+                Speech is processed by your browser — audio is never recorded or uploaded.
+              </p>
+            )}
+          </div>
         </section>
       </div>
     </AppShell>

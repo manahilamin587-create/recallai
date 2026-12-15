@@ -72,3 +72,8 @@
 - Added `urdu` (Urdu script with English technical terms) and `roman_urdu` styles to `STYLES` in `chat.py` (automatically shared by Chat, Summaries, and Flashcards)
 - Added Urdu and Roman Urdu options to style dropdowns in Ask AI, Summaries, and Flashcards
 - Added `dir="auto"` to answer, summary, and flashcard containers plus RTL-aware list indentation in `index.css`
+
+## Phase 2.2 (Extension): Voice commands and read aloud (done)
+- Added browser-only Web Speech API helper (`frontend/src/lib/speech.js`) with feature detection, Urdu/English language detection for read-aloud, and navigation command matching
+- Ask AI (`Chat.jsx`): added microphone input with English (`en-US`) / Urdu (`ur-PK`) language picker, live transcript, stop button, optional auto-send, per-answer Read aloud / Stop buttons, and optional auto-read
+- Navigation bar (`AppShell.jsx`): added voice navigation button supporting Dashboard, Library, Ask AI / Chat, Quizzes, Flashcards, and Plans with recognized/unrecognized feedback banner and Chrome recommendation fallback for unsupported browsers
