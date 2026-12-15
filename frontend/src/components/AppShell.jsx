@@ -18,6 +18,7 @@ const NAV_GROUPS = [
     label: 'Exam Prep',
     items: [
       { to: '/papers', icon: '📝', label: 'Past Papers' },
+      { to: '/planner', icon: '📅', label: 'Planner & Calendar' },
       { to: '/visuals', icon: '🧠', label: 'Visual Studio' },
       { to: '/quizzes', icon: '✅', label: 'Quizzes' },
       { to: '/flashcards', icon: '🗂️', label: 'Flashcards' },
@@ -35,6 +36,7 @@ const PAGE_TITLES = {
   '/chat': 'Ask From Sources',
   '/tutor': 'General AI Tutor',
   '/papers': 'Past Papers Analyzer',
+  '/planner': 'Revision Planner & Calendar',
   '/visuals': 'Visual Learning Studio',
   '/quizzes': 'Practice Quizzes',
   '/flashcards': 'Flashcards',

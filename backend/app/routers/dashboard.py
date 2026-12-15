@@ -126,6 +126,41 @@ def dashboard(user=Depends(get_current_user)):
     for c in cards:
         count(c["last_reviewed_at"])
 
+    # Today's study tasks & nearest upcoming exam (graceful if migration 009 not run yet)
+    today_tasks = []
+    upcoming_exam = None
+    try:
+        today_str = datetime.now(timezone.utc).date().isoformat()
+        study_plans_rows = (
+            supabase.table("study_plans")
+            .select("id,title,exam_date,reminder_time")
+            .eq("user_id", uid)
+            .gte("exam_date", today_str)
+            .order("exam_date")
+            .execute()
+            .data
+        )
+        if study_plans_rows:
+            nearest = study_plans_rows[0]
+            upcoming_exam = {
+                **nearest,
+                "days_remaining": (
+                    datetime.fromisoformat(nearest["exam_date"]).date() - today
+                ).days,
+            }
+        plan_titles = {p["id"]: p["title"] for p in study_plans_rows}
+        task_rows = (
+            supabase.table("study_tasks")
+            .select("id,plan_id,task_date,kind,topic,document_id,minutes,done")
+            .eq("user_id", uid)
+            .eq("task_date", today_str)
+            .execute()
+            .data
+        )
+        today_tasks = [{**t, "plan_title": plan_titles.get(t["plan_id"], "")} for t in task_rows]
+    except Exception:
+        pass
+
     return {
         "plan": plan,
         **usage,
@@ -151,4 +186,6 @@ def dashboard(user=Depends(get_current_user)):
         },
         "focus": focus_list,
         "activity": [{"date": d, "count": activity[d]} for d in days],
+        "today_tasks": today_tasks,
+        "upcoming_exam": upcoming_exam,
     }

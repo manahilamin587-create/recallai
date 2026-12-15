@@ -11,8 +11,8 @@ const QUICK_ACTIONS = [
   { to: '/chat', icon: '📄', title: 'Ask From Sources', desc: 'Exact page & minute citations' },
   { to: '/tutor', icon: '✨', title: 'General AI Tutor', desc: 'Overall explanations & examples' },
   { to: '/papers', icon: '📝', title: 'Past Papers', desc: 'Priority topics & exam prep' },
+  { to: '/planner', icon: '📅', title: 'Planner & Calendar', desc: 'Exam schedule & reminders' },
   { to: '/visuals', icon: '🧠', title: 'Visual Studio', desc: 'Mind maps, videos & simulators' },
-  { to: '/quizzes', icon: '✅', title: 'Quizzes & Cards', desc: 'Practice & review weak areas' },
 ]
 
 function Stat({ label, value, hint }) {
@@ -45,6 +45,25 @@ export default function Dashboard() {
   useEffect(() => {
     api.dashboard().then(setData).catch((e) => setError(e.message))
   }, [])
+
+  async function toggleTodayTask(task) {
+    const nextDone = !task.done
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            today_tasks: (prev.today_tasks || []).map((t) =>
+              t.id === task.id ? { ...t, done: nextDone } : t
+            ),
+          }
+        : prev
+    )
+    try {
+      await api.updateStudyTask(task.id, nextDone)
+    } catch {
+      api.dashboard().then(setData).catch(() => {})
+    }
+  }
 
   const maxActivity = Math.max(1, ...(data?.activity.map((d) => d.count) || [0]))
   const aiPercent = data ? Math.min(100, (data.ai_used / data.ai_limit) * 100) : 0
@@ -132,11 +151,100 @@ export default function Dashboard() {
                 hint={`${data.quizzes.count} quiz${data.quizzes.count === 1 ? '' : 'zes'} created`}
               />
               <Stat
-                label="Difficult cards"
-                value={data.flashcards.difficult}
-                hint={`of ${data.flashcards.total} cards · ${data.flashcards.reviewed} reviewed`}
+                label="Cards due today"
+                value={data.flashcards.due_today ?? 0}
+                hint={`${data.flashcards.difficult} difficult · ${data.flashcards.total} total`}
               />
             </div>
+          </div>
+
+          {/* Due Cards & Today's Revision Tasks Strip */}
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
+            <Card
+              title="📅 Today's revision tasks"
+              action={
+                <Link to="/planner" className="text-xs font-bold text-brand hover:underline">
+                  Open calendar →
+                </Link>
+              }
+            >
+              {data.upcoming_exam && (
+                <p className="mt-2 inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
+                  🎯 {data.upcoming_exam.title} —{' '}
+                  {data.upcoming_exam.days_remaining > 0
+                    ? `${data.upcoming_exam.days_remaining} days left`
+                    : 'Exam today!'}
+                </p>
+              )}
+              {(data.today_tasks || []).length === 0 ? (
+                <p className="mt-3 text-sm text-muted">
+                  No tasks scheduled for today.{' '}
+                  <Link to="/planner" className="font-semibold text-brand hover:underline">
+                    Build a revision plan
+                  </Link>{' '}
+                  for your upcoming exam.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {data.today_tasks.map((t) => (
+                    <label
+                      key={t.id}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-line bg-page px-3.5 py-2.5 text-sm"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={t.done}
+                          onChange={() => toggleTodayTask(t)}
+                          className="h-4 w-4 accent-brand"
+                        />
+                        <span className={t.done ? 'text-muted line-through' : 'font-semibold text-[#000047]'}>
+                          {t.topic}
+                        </span>
+                      </span>
+                      <span className="text-xs text-muted">{t.minutes}m</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card
+              title="⏰ Spaced repetition queue"
+              action={
+                <Link to="/flashcards?mode=due" className="text-xs font-bold text-brand hover:underline">
+                  Start due session →
+                </Link>
+              }
+            >
+              <p className="mt-3 text-sm text-muted">
+                {data.flashcards.due_today > 0 ? (
+                  <>
+                    You have{' '}
+                    <strong className="text-[#000047]">
+                      {data.flashcards.due_today} flashcard{data.flashcards.due_today === 1 ? '' : 's'}
+                    </strong>{' '}
+                    ready for spaced-repetition review today across all your sets.
+                  </>
+                ) : (
+                  '🎉 No flashcards due right now! Generate cards or come back tomorrow.'
+                )}
+              </p>
+              <div className="mt-4 flex gap-2">
+                <Link
+                  to="/flashcards?mode=due"
+                  className="rounded-xl bg-brand px-4 py-2 text-xs font-bold text-white hover:bg-brand-dark"
+                >
+                  Study Due Cards ({data.flashcards.due_today ?? 0})
+                </Link>
+                <Link
+                  to="/quizzes?mode=mock"
+                  className="rounded-xl border border-line bg-page px-4 py-2 text-xs font-bold text-[#000047] hover:bg-brand-soft"
+                >
+                  ⏱️ Take Mock Exam
+                </Link>
+              </div>
+            </Card>
           </div>
 
           <div className="mt-6 grid gap-6 md:grid-cols-2">

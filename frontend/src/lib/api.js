@@ -139,6 +139,11 @@ export const api = {
   dueFlashcards: () => request('/api/flashcards/due'),
   deleteFlashcard: (id) => request(`/api/flashcards/${id}`, { method: 'DELETE' }),
   dashboard: () => request('/api/dashboard'),
+  listStudyPlans: () => request('/api/study-plans'),
+  createStudyPlan: (payload) => request('/api/study-plans', json('POST', payload)),
+  getStudyPlan: (id) => request(`/api/study-plans/${id}`),
+  updateStudyTask: (id, done) => request(`/api/study-tasks/${id}`, json('PATCH', { done })),
+  deleteStudyPlan: (id) => request(`/api/study-plans/${id}`, { method: 'DELETE' }),
   listPlans: () => request('/api/plans'),
   changePlan: (plan) => request('/api/plan', json('POST', { plan })),
 }
