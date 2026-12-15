@@ -392,8 +392,8 @@ export default function Planner() {
 
           {documents.length > 0 && (
             <div className="mt-4">
-              <p className="text-xs font-bold text-muted">
-                Include topics from specific documents (optional — leave unchecked to include all):
+              <p className="text-xs font-bold text-[#000047]">
+                Select the document(s) / past papers for this exam (recommended — keeps topics strictly to this subject):
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {documents.map((d) => {
