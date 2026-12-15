@@ -57,30 +57,51 @@ Return ONLY valid JSON in this exact shape:
   ]
 }"""
 
-PREP_SYSTEM = """You are RecallAI, a senior technical interviewer and scholarship/exchange mentor.
-Build a practical, exam-and-interview-ready preparation guide for the student's target opportunity (either an international university/exchange program OR an industry internship/job program).
-Bridge what the student is already studying in university directly to what real interviewers or selection panels ask!
+PREP_SYSTEM = """You are RecallAI, a senior technical interviewer and international scholarship/exchange mentor.
+Build a comprehensive, realistic preparation guide for the student's target opportunity (an international university/exchange program OR an industry internship/job program).
+
+CRITICAL RULES:
+- DO NOT restrict your concepts or questions to the student's uploaded study files! Cover the FULL real-world scope of what this specific company, role, or international exchange/scholarship program actually tests (broad conceptual fundamentals of the field, general knowledge / analytical aptitude / English / current affairs where applicable, AND behavioral/panel questions).
+- Estimate the typical screening/interview breakdown percentages (technical_percent + general_knowledge_percent + behavioral_percent MUST sum to 100) tailored realistically to this specific target:
+  - For tech internships/jobs (e.g. Software Engineering): typically higher Technical (OOP, DSA, DB, OS, Web/APIs, System basics) + Analytical/Aptitude/GK + Behavioral/HR.
+  - For international exchange/scholarships (e.g. Global UGRAD, Erasmus+, DAAD): typically balanced Academic/Field Concepts + General Knowledge / Cultural Awareness / English & Current Affairs + Leadership / Motivation / Panel.
+
 Return ONLY valid JSON in this exact shape:
 {
   "title": "Preparation Guide: <Target Program or Role>",
-  "overview": "2-3 sentence motivational & strategic roadmap.",
+  "overview": "2-3 sentence strategic roadmap.",
+  "test_breakdown": {
+    "technical_percent": 55,
+    "general_knowledge_percent": 25,
+    "behavioral_percent": 20,
+    "pattern_summary": "1-2 sentences describing the typical screening stages (e.g. written aptitude/GK + technical round + panel interview)."
+  },
+  "most_tested_topics": [
+    {
+      "topic": "Topic Name (e.g. OOP & Design Principles, SQL & Normalization, Analytical Reasoning & GK)",
+      "weight_percent": 24,
+      "category": "Technical|General Knowledge|Behavioral",
+      "why_common": "Short 1-sentence reason why this topic appears most often"
+    }
+  ],
   "key_concepts": [
     {
-      "concept": "Core Concept / Skill Name (e.g. Time Complexity & DSA in Interviews, REST APIs & System Design, Academic SOP Storytelling)",
-      "why_asked": "Why interviewers / selection panels care about this",
-      "explanation_with_example": "Clear, practical explanation with a concrete real-world / industry example (3-5 sentences)"
+      "concept": "Broad Real-World Concept Name",
+      "category": "Technical|General Knowledge|Behavioral",
+      "why_asked": "Why interviewers / selection panels test this",
+      "explanation_with_example": "Clear conceptual explanation with a concrete real-world example (3-5 sentences)"
     }
   ],
   "interview_questions": [
     {
-      "question": "Realistic technical or panel interview question",
-      "category": "Technical | Coding/Problem-Solving | Behavioral | Panel/Motivation",
+      "question": "Realistic overall conceptual, general knowledge/aptitude, or panel question",
+      "category": "Technical|General Knowledge|Problem-Solving|Behavioral",
       "strong_answer": "Clear, structured model answer the student can learn from"
     }
   ],
   "project_or_sop_tip": {
     "heading": "Standout Portfolio Project Idea (or SOP / Motivation Letter Blueprint)",
-    "details": "Concrete step-by-step guidance tailored to this student's subjects."
+    "details": "Concrete step-by-step guidance for standing out."
   },
   "prep_checklist": [
     "Actionable step 1",
@@ -90,7 +111,7 @@ Return ONLY valid JSON in this exact shape:
     "Actionable step 5"
   ]
 }
-Include 4 to 5 key_concepts and 5 to 6 interview_questions.
+Include 5 to 7 most_tested_topics, 5 key_concepts (covering broader field + general concepts, not just uploaded notes), and 7 to 8 interview_questions mixing Technical, General Knowledge, Problem-Solving, and Behavioral questions.
 __STYLE__"""
 
 
@@ -415,9 +436,9 @@ def prepare_for_opportunity(body: CareerPrepRequest, user=Depends(get_current_us
             f"Target name: {body.target_name.strip()}",
             f"Role / Program track: {body.role_or_program.strip() or 'General'}",
             f"Location: {body.country_city.strip() or 'Not specified'}",
-            f"Student major: {body.major.strip() or 'Infer from studied subjects'}",
-            f"Student's studied subjects in RecallAI: {', '.join(profile['subjects']) or 'University coursework'}",
-            f"Student's studied topics: {', '.join(profile['topics']) or 'Not specified'}",
+            f"Student degree / major: {body.major.strip() or 'Computer Science / Software Engineering (infer from subjects)'}",
+            f"Background context (only for knowing the student's field — DO NOT limit questions to these files): {', '.join(profile['subjects'][:5]) or 'Undergraduate coursework'}",
+            "Make sure questions and concepts cover the FULL real-world technical fundamentals, general knowledge / aptitude, and behavioral/panel areas for this target — NOT only topics from uploaded files.",
         ]
     )
 
@@ -437,12 +458,57 @@ def prepare_for_opportunity(body: CareerPrepRequest, user=Depends(get_current_us
     if not isinstance(data, dict):
         raise HTTPException(status_code=502, detail="Invalid preparation guide returned. Please try again.")
 
+    # Parse & normalize test breakdown percentages so they cleanly sum to 100
+    raw_bd = data.get("test_breakdown") if isinstance(data.get("test_breakdown"), dict) else {}
+
+    def _safe_pct(val, default):
+        try:
+            n = int(round(float(val)))
+            return max(0, min(100, n))
+        except (TypeError, ValueError):
+            return default
+
+    default_tech = 40 if body.target_kind == "university" else 60
+    default_gk = 30 if body.target_kind == "university" else 20
+    default_beh = 30 if body.target_kind == "university" else 20
+    t_pct = _safe_pct(raw_bd.get("technical_percent"), default_tech)
+    g_pct = _safe_pct(raw_bd.get("general_knowledge_percent"), default_gk)
+    b_pct = _safe_pct(raw_bd.get("behavioral_percent"), default_beh)
+    pct_sum = t_pct + g_pct + b_pct
+    if pct_sum <= 0:
+        t_pct, g_pct, b_pct = default_tech, default_gk, default_beh
+    elif pct_sum != 100:
+        t_pct = round(100 * t_pct / pct_sum)
+        g_pct = round(100 * g_pct / pct_sum)
+        b_pct = max(0, 100 - t_pct - g_pct)
+
+    test_breakdown = {
+        "technical_percent": t_pct,
+        "general_knowledge_percent": g_pct,
+        "behavioral_percent": b_pct,
+        "pattern_summary": str(raw_bd.get("pattern_summary") or "").strip()[:400],
+    }
+
+    most_tested_topics = []
+    for mt in data.get("most_tested_topics") if isinstance(data.get("most_tested_topics"), list) else []:
+        if isinstance(mt, dict) and str(mt.get("topic") or "").strip():
+            most_tested_topics.append(
+                {
+                    "topic": str(mt.get("topic")).strip()[:100],
+                    "weight_percent": _safe_pct(mt.get("weight_percent"), 15),
+                    "category": str(mt.get("category") or "Technical").strip()[:40],
+                    "why_common": str(mt.get("why_common") or "").strip()[:240],
+                }
+            )
+    most_tested_topics.sort(key=lambda x: -x["weight_percent"])
+
     concepts = []
     for c in data.get("key_concepts") if isinstance(data.get("key_concepts"), list) else []:
         if isinstance(c, dict) and str(c.get("concept") or "").strip():
             concepts.append(
                 {
                     "concept": str(c.get("concept")).strip()[:120],
+                    "category": str(c.get("category") or "Technical").strip()[:40],
                     "why_asked": str(c.get("why_asked") or "").strip()[:300],
                     "explanation_with_example": str(c.get("explanation_with_example") or "").strip()[:800],
                 }
@@ -471,6 +537,8 @@ def prepare_for_opportunity(body: CareerPrepRequest, user=Depends(get_current_us
         "overview": str(data.get("overview") or "").strip()[:500],
         "language": "roman_urdu" if is_roman_urdu else "english",
         "target_kind": body.target_kind,
+        "test_breakdown": test_breakdown,
+        "most_tested_topics": most_tested_topics[:8],
         "key_concepts": concepts,
         "interview_questions": interview_qs,
         "project_or_sop_tip": {

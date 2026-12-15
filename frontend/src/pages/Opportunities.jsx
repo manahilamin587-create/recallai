@@ -75,6 +75,7 @@ export default function Opportunities() {
   const [prepLang, setPrepLang] = useState('english')
   const [prepGuide, setPrepGuide] = useState(null)
   const [loadingPrep, setLoadingPrep] = useState(false)
+  const [questionFilter, setQuestionFilter] = useState('all')
   const [openAnswers, setOpenAnswers] = useState({})
   const [checkedSteps, setCheckedSteps] = useState({})
   const [speakingKey, setSpeakingKey] = useState(null)
@@ -171,6 +172,7 @@ export default function Opportunities() {
     if (!cleanTarget || loadingPrep) return
     setError('')
     setLoadingPrep(true)
+    setQuestionFilter('all')
     setOpenAnswers({})
     setCheckedSteps({})
     stopSpeaking()
@@ -769,8 +771,8 @@ export default function Opportunities() {
               <div className="rounded-3xl bg-gradient-to-r from-[#000047] to-[#000075] p-6 text-white">
                 <span className="rounded-full bg-amber-400 px-3 py-0.5 text-xs font-extrabold text-[#000047]">
                   {prepGuide.target_kind === 'university'
-                    ? '🎓 Exchange / Scholarship Prep'
-                    : '💼 Professional Field & Interview Prep'}
+                    ? '🎓 Exchange / Scholarship Prep (Overall Syllabus)'
+                    : '💼 Professional Field & Interview Prep (Overall Syllabus)'}
                 </span>
                 <h3 className="mt-2.5 text-2xl font-extrabold">{prepGuide.title}</h3>
                 <p dir="auto" className="mt-2 text-sm leading-relaxed text-blue-100">
@@ -778,19 +780,157 @@ export default function Opportunities() {
                 </p>
               </div>
 
+              {/* Typical Screening / Interview Percentage Breakdown */}
+              {prepGuide.test_breakdown && (
+                <div className="rounded-2xl border border-line bg-card p-6 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-lg font-extrabold text-[#000047]">
+                      📊 Typical Test &amp; Interview Breakdown
+                    </h4>
+                    <span className="text-xs text-muted">
+                      Estimated mix — check official portal for exact format
+                    </span>
+                  </div>
+
+                  <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                    <div className="rounded-2xl border border-brand/25 bg-brand-soft/70 p-4">
+                      <p className="text-xs font-bold uppercase tracking-wide text-brand">
+                        💻 Technical / Core Field
+                      </p>
+                      <p className="mt-1 text-3xl font-extrabold text-[#000047]">
+                        {prepGuide.test_breakdown.technical_percent}%
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                      <p className="text-xs font-bold uppercase tracking-wide text-amber-900">
+                        🌍 General Knowledge &amp; Aptitude
+                      </p>
+                      <p className="mt-1 text-3xl font-extrabold text-amber-950">
+                        {prepGuide.test_breakdown.general_knowledge_percent}%
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                      <p className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+                        🗣️ Behavioral / Panel / SOP
+                      </p>
+                      <p className="mt-1 text-3xl font-extrabold text-emerald-950">
+                        {prepGuide.test_breakdown.behavioral_percent}%
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Combined Proportion Bar */}
+                  <div className="mt-4 flex h-3.5 overflow-hidden rounded-full bg-line">
+                    <div
+                      className="bg-brand"
+                      style={{ width: `${prepGuide.test_breakdown.technical_percent}%` }}
+                      title={`Technical: ${prepGuide.test_breakdown.technical_percent}%`}
+                    />
+                    <div
+                      className="bg-amber-400"
+                      style={{ width: `${prepGuide.test_breakdown.general_knowledge_percent}%` }}
+                      title={`General Knowledge: ${prepGuide.test_breakdown.general_knowledge_percent}%`}
+                    />
+                    <div
+                      className="bg-emerald-500"
+                      style={{ width: `${prepGuide.test_breakdown.behavioral_percent}%` }}
+                      title={`Behavioral / Panel: ${prepGuide.test_breakdown.behavioral_percent}%`}
+                    />
+                  </div>
+
+                  {prepGuide.test_breakdown.pattern_summary && (
+                    <p dir="auto" className="mt-3 text-sm text-muted">
+                      {prepGuide.test_breakdown.pattern_summary}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Most Frequently Appearing Topics */}
+              {prepGuide.most_tested_topics?.length > 0 && (
+                <div className="rounded-2xl border border-line bg-card p-6 shadow-xs">
+                  <h4 className="text-lg font-extrabold text-[#000047]">
+                    🔥 Topics That Appear Most Often
+                  </h4>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Focus on the top topics first to maximize your score across technical, general knowledge, and interview rounds.
+                  </p>
+                  <div className="mt-4 space-y-3">
+                    {prepGuide.most_tested_topics.map((mt, idx) => (
+                      <div key={idx} className="rounded-xl border border-line bg-page/60 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
+                              {idx + 1}
+                            </span>
+                            <span className="font-bold text-[#000047]">{mt.topic}</span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                /general/i.test(mt.category)
+                                  ? 'bg-amber-100 text-amber-900'
+                                  : /behav|panel/i.test(mt.category)
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-brand-soft text-brand'
+                              }`}
+                            >
+                              {mt.category}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-extrabold text-[#000047]">
+                              ~{mt.weight_percent}%
+                            </span>
+                            <Link
+                              to={`/visuals?topic=${encodeURIComponent(mt.topic)}&tab=diagrams&auto=1`}
+                              className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-bold text-[#000047] hover:border-brand hover:text-brand"
+                            >
+                              🗺️ Visualize
+                            </Link>
+                          </div>
+                        </div>
+                        <div className="mt-2 h-2 rounded-full bg-line">
+                          <div
+                            className={`h-2 rounded-full ${
+                              /general/i.test(mt.category)
+                                ? 'bg-amber-400'
+                                : /behav|panel/i.test(mt.category)
+                                  ? 'bg-emerald-500'
+                                  : 'bg-brand'
+                            }`}
+                            style={{ width: `${Math.min(100, Math.max(8, mt.weight_percent * 2.5))}%` }}
+                          />
+                        </div>
+                        {mt.why_common && (
+                          <p dir="auto" className="mt-1.5 text-xs text-muted">
+                            {mt.why_common}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Key Professional Concepts */}
               {prepGuide.key_concepts?.length > 0 && (
                 <div className="rounded-2xl border border-line bg-card p-6 shadow-xs">
                   <h4 className="text-lg font-extrabold text-[#000047]">
-                    🧠 Must-Know Concepts Asked in the Field
+                    🧠 Overall Conceptual Topics Asked in the Field
                   </h4>
                   <div className="mt-4 space-y-4">
                     {prepGuide.key_concepts.map((c, idx) => (
                       <div key={idx} className="rounded-2xl border border-line bg-page/60 p-5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h5 className="text-base font-extrabold text-[#000047]">
-                            {idx + 1}. {c.concept}
-                          </h5>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h5 className="text-base font-extrabold text-[#000047]">
+                              {idx + 1}. {c.concept}
+                            </h5>
+                            {c.category && (
+                              <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-bold text-brand">
+                                {c.category}
+                              </span>
+                            )}
+                          </div>
                           <div className="flex gap-2">
                             <Link
                               to={`/visuals?topic=${encodeURIComponent(c.concept)}&tab=diagrams&auto=1`}
@@ -818,56 +958,91 @@ export default function Opportunities() {
                 </div>
               )}
 
-              {/* Realistic Interview / Panel Questions */}
+              {/* Realistic Interview / Panel Questions with Category Filter */}
               {prepGuide.interview_questions?.length > 0 && (
                 <div className="rounded-2xl border border-line bg-card p-6 shadow-xs">
-                  <h4 className="text-lg font-extrabold text-[#000047]">
-                    🎤 Practice Interview / Panel Questions
-                  </h4>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h4 className="text-lg font-extrabold text-[#000047]">
+                      🎤 Overall Conceptual, GK &amp; Panel Questions
+                    </h4>
+                    <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+                      {['all', 'Technical', 'General Knowledge', 'Problem-Solving', 'Behavioral'].map(
+                        (cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setQuestionFilter(cat)}
+                            className={`rounded-full px-3 py-1 transition ${
+                              questionFilter === cat
+                                ? 'bg-brand text-white'
+                                : 'border border-line bg-page text-ink hover:border-brand'
+                            }`}
+                          >
+                            {cat === 'all' ? 'All' : cat}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
                   <div className="mt-4 space-y-3">
-                    {prepGuide.interview_questions.map((iq, idx) => {
-                      const isOpen = Boolean(openAnswers[idx])
-                      return (
-                        <div key={idx} className="rounded-2xl border border-line bg-page/50 p-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-bold text-brand">
-                              {iq.category}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setOpenAnswers((p) => ({ ...p, [idx]: !p[idx] }))}
-                              className="text-xs font-bold text-brand hover:underline"
-                            >
-                              {isOpen ? 'Hide strong answer' : 'Show strong model answer'}
-                            </button>
-                          </div>
-                          <p dir="auto" className="mt-2 font-bold text-[#000047]">
-                            Q{idx + 1}. {iq.question}
-                          </p>
-                          {isOpen && (
-                            <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-ink">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-bold text-emerald-900">Strong Answer</span>
-                                {speechSupported && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleSpeak(`iq-${idx}`, iq.strong_answer, prepGuide.language)
-                                    }
-                                    className="rounded-lg border border-line bg-white px-2.5 py-0.5 text-xs font-semibold text-ink"
-                                  >
-                                    {speakingKey === `iq-${idx}` ? '⏹ Stop' : '🔊 Listen'}
-                                  </button>
-                                )}
-                              </div>
-                              <p dir="auto" className="mt-1.5 leading-relaxed">
-                                {iq.strong_answer}
-                              </p>
-                            </div>
-                          )}
-                        </div>
+                    {prepGuide.interview_questions
+                      .filter(
+                        (iq) =>
+                          questionFilter === 'all' ||
+                          (iq.category || '').toLowerCase().includes(questionFilter.toLowerCase())
                       )
-                    })}
+                      .map((iq, idx) => {
+                        const key = `${questionFilter}-${idx}`
+                        const isOpen = Boolean(openAnswers[key])
+                        return (
+                          <div key={key} className="rounded-2xl border border-line bg-page/50 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                  /general/i.test(iq.category)
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : /behav|panel/i.test(iq.category)
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-brand-soft text-brand'
+                                }`}
+                              >
+                                {iq.category}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setOpenAnswers((p) => ({ ...p, [key]: !p[key] }))}
+                                className="text-xs font-bold text-brand hover:underline"
+                              >
+                                {isOpen ? 'Hide strong answer' : 'Show strong model answer'}
+                              </button>
+                            </div>
+                            <p dir="auto" className="mt-2 font-bold text-[#000047]">
+                              Q{idx + 1}. {iq.question}
+                            </p>
+                            {isOpen && (
+                              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-ink">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold text-emerald-900">Strong Answer</span>
+                                  {speechSupported && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleSpeak(`iq-${key}`, iq.strong_answer, prepGuide.language)
+                                      }
+                                      className="rounded-lg border border-line bg-white px-2.5 py-0.5 text-xs font-semibold text-ink"
+                                    >
+                                      {speakingKey === `iq-${key}` ? '⏹ Stop' : '🔊 Listen'}
+                                    </button>
+                                  )}
+                                </div>
+                                <p dir="auto" className="mt-1.5 leading-relaxed">
+                                  {iq.strong_answer}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
                   </div>
                 </div>
               )}
