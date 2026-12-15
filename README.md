@@ -39,4 +39,5 @@ Create `frontend/.env` and `backend/.env` from `.env.example` (never commit them
 - [x] Extension Phase 2.1: Roman Urdu explanation style
 - [x] Extension Phase 2.2: Voice input, read aloud, and voice navigation (Web Speech API)
 - [x] Extension Phase 4: Past-paper analyzer (folder/ZIP/photo upload, topic weightage priority, priority study notes, general AI tutor & practice generator)
+- [x] Extension Phase 5.1: Visual Learning Studio (Mermaid mind maps & diagrams, interactive branch cards, memory hooks & attention checks)
 - [ ] Phase 4: plan limits, testing, deployment

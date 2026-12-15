@@ -19,10 +19,30 @@ export default function Login() {
     e.preventDefault()
     setError('')
     setBusy(true)
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    let authError = null
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const { error: err } = await supabase.auth.signInWithPassword({ email, password })
+        authError = err
+        if (!err || !/failed to fetch|network/i.test(err.message || '')) break
+      } catch (err) {
+        authError = err
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 800))
+      }
+    }
     setBusy(false)
-    if (error) setError(error.message)
-    else navigate('/dashboard')
+    if (authError) {
+      const msg = authError.message || ''
+      setError(
+        /failed to fetch|network/i.test(msg)
+          ? 'Could not reach the authentication server. Check your internet connection and try again.'
+          : msg
+      )
+    } else {
+      navigate('/dashboard')
+    }
   }
 
   return (

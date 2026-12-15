@@ -4,22 +4,34 @@ import AppShell from '../components/AppShell.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { api } from '../lib/api'
 
-const scoreColor = (p) => (p >= 70 ? 'bg-emerald-500' : p >= 40 ? 'bg-amber-400' : 'bg-red-400')
+const scoreColor = (p) => (p >= 70 ? 'bg-emerald-500' : p >= 40 ? 'bg-amber-400' : 'bg-red-500')
+
+const QUICK_ACTIONS = [
+  { to: '/library', icon: '📚', title: 'Library & YouTube', desc: 'Upload PDFs or lecture links' },
+  { to: '/papers', icon: '📝', title: 'Past Papers', desc: 'Priority topics & exam prep' },
+  { to: '/visuals', icon: '🧠', title: 'Visual Studio', desc: 'Mind maps & focus checks' },
+  { to: '/chat', icon: '💬', title: 'Ask AI Tutor', desc: 'English or Roman Urdu' },
+  { to: '/quizzes', icon: '✅', title: 'Practice Quizzes', desc: 'Test your recall' },
+  { to: '/flashcards', icon: '🗂️', title: 'Flashcards', desc: 'Review difficult concepts' },
+]
 
 function Stat({ label, value, hint }) {
   return (
-    <div className="rounded-2xl border border-line bg-card p-5 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-2 text-3xl font-extrabold">{value}</p>
+    <div className="rounded-2xl border border-line border-t-4 border-t-brand bg-card p-5 shadow-xs">
+      <p className="text-xs font-bold uppercase tracking-wide text-muted">{label}</p>
+      <p className="mt-2 text-3xl font-extrabold text-[#000047]">{value}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   )
 }
 
-function Card({ title, children }) {
+function Card({ title, action, children }) {
   return (
-    <div className="rounded-2xl border border-line bg-card p-6 shadow-sm">
-      <h2 className="font-bold">{title}</h2>
+    <div className="rounded-2xl border border-line bg-card p-6 shadow-xs">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-extrabold text-[#000047]">{title}</h2>
+        {action}
+      </div>
       {children}
     </div>
   )
@@ -34,60 +46,103 @@ export default function Dashboard() {
     api.dashboard().then(setData).catch((e) => setError(e.message))
   }, [])
 
-  const quickLink =
-    'rounded-2xl border border-line bg-card p-5 text-center text-sm font-bold shadow-sm transition hover:-translate-y-1 hover:shadow-lg'
   const maxActivity = Math.max(1, ...(data?.activity.map((d) => d.count) || [0]))
   const aiPercent = data ? Math.min(100, (data.ai_used / data.ai_limit) * 100) : 0
 
   return (
     <AppShell>
-      <div className="rounded-3xl bg-brand p-8 text-white">
-        <h1 className="text-2xl font-bold">Welcome back 👋</h1>
-        <p className="mt-1 text-white/80">
-          Signed in as {session.user.email}
-          {data && ` · ${data.plan === 'premium' ? 'Premium' : 'Free'} plan`}
-        </p>
+      {/* Navy Hero Welcome Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#000047] via-[#000066] to-[#000075] p-7 text-white shadow-lg shadow-[#000075]/15 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <div>
+            <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-blue-100 ring-1 ring-white/20">
+              {data ? `${data.plan === 'premium' ? '⭐ Premium' : 'Free'} workspace` : 'Study workspace'}
+            </span>
+            <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">Welcome back 👋</h1>
+            <p className="mt-1 text-sm text-blue-100/85">
+              Signed in as {session.user.email} — pick up right where you left off.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              to="/papers"
+              className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#000047] shadow-xs transition hover:bg-blue-50"
+            >
+              📝 Analyze Past Papers
+            </Link>
+            <Link
+              to="/visuals"
+              className="rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
+            >
+              🧠 Open Visual Studio
+            </Link>
+          </div>
+        </div>
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-4">
-        <Link to="/library" className={quickLink}><div className="text-2xl">📄</div>Upload a document</Link>
-        <Link to="/chat" className={quickLink}><div className="text-2xl">💬</div>Ask AI</Link>
-        <Link to="/quizzes" className={quickLink}><div className="text-2xl">📝</div>Take a quiz</Link>
-        <Link to="/flashcards" className={quickLink}><div className="text-2xl">🗂️</div>Study flashcards</Link>
+      {/* Organized 6-Tool Study Hub */}
+      <div className="mt-6">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Quick Tools</h2>
+        <div className="mt-3 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          {QUICK_ACTIONS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="group flex items-center gap-4 rounded-2xl border border-line bg-card p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-brand hover:shadow-md"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-xl transition group-hover:bg-brand group-hover:text-white">
+                {item.icon}
+              </span>
+              <div>
+                <p className="text-sm font-extrabold text-[#000047] group-hover:text-brand">
+                  {item.title}
+                </p>
+                <p className="text-xs text-muted">{item.desc}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
       </div>
 
       {error && <p className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-      {!data && !error && <p className="mt-6 text-muted">Loading your progress...</p>}
+      {!data && !error && <p className="mt-6 text-sm text-muted">Loading your progress...</p>}
 
       {data && (
         <>
-          <div className="mt-6 grid gap-4 md:grid-cols-4">
-            <Stat
-              label="Documents"
-              value={`${data.documents.count} / ${data.documents.limit ?? '∞'}`}
-              hint="in your library"
-            />
-            <Stat
-              label="Quiz average"
-              value={data.quizzes.average_percent === null ? '–' : `${data.quizzes.average_percent}%`}
-              hint={data.quizzes.best_percent === null ? 'No attempts yet' : `Best: ${data.quizzes.best_percent}%`}
-            />
-            <Stat
-              label="Quiz attempts"
-              value={data.quizzes.attempts}
-              hint={`${data.quizzes.count} quiz${data.quizzes.count === 1 ? '' : 'zes'} created`}
-            />
-            <Stat
-              label="Difficult cards"
-              value={data.flashcards.difficult}
-              hint={`of ${data.flashcards.total} cards · ${data.flashcards.reviewed} reviewed`}
-            />
+          <div className="mt-8">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Your Progress</h2>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Stat
+                label="Documents"
+                value={`${data.documents.count} / ${data.documents.limit ?? '∞'}`}
+                hint="PDFs, videos & past papers"
+              />
+              <Stat
+                label="Quiz average"
+                value={data.quizzes.average_percent === null ? '–' : `${data.quizzes.average_percent}%`}
+                hint={
+                  data.quizzes.best_percent === null
+                    ? 'No attempts yet'
+                    : `Best score: ${data.quizzes.best_percent}%`
+                }
+              />
+              <Stat
+                label="Quiz attempts"
+                value={data.quizzes.attempts}
+                hint={`${data.quizzes.count} quiz${data.quizzes.count === 1 ? '' : 'zes'} created`}
+              />
+              <Stat
+                label="Difficult cards"
+                value={data.flashcards.difficult}
+                hint={`of ${data.flashcards.total} cards · ${data.flashcards.reviewed} reviewed`}
+              />
+            </div>
           </div>
 
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             <Card title="Quiz score trend">
               {data.quizzes.trend.length === 0 ? (
-                <p className="mt-4 text-sm text-muted">Take a quiz to see your scores here.</p>
+                <p className="mt-4 text-sm text-muted">Take a quiz to see your score trend here.</p>
               ) : (
                 <div className="mt-6 flex h-48 items-end gap-3">
                   {data.quizzes.trend.map((t, i) => (
@@ -96,7 +151,7 @@ export default function Dashboard() {
                       className="flex flex-1 flex-col items-center justify-end"
                       title={`${t.quiz}: ${t.percent}%`}
                     >
-                      <span className="text-xs font-semibold">{t.percent}%</span>
+                      <span className="text-xs font-bold text-[#000047]">{t.percent}%</span>
                       <div
                         className={`mt-1 w-full rounded-t-lg ${scoreColor(t.percent)}`}
                         style={{ height: `${Math.max(t.percent, 4) * 1.2}px` }}
@@ -118,11 +173,16 @@ export default function Dashboard() {
                   {data.topics.map((t) => (
                     <div key={t.topic}>
                       <div className="flex justify-between text-sm">
-                        <span className="font-semibold">{t.topic}</span>
-                        <span className="text-muted">{t.percent}% ({t.correct}/{t.total})</span>
+                        <span className="font-semibold text-[#000047]">{t.topic}</span>
+                        <span className="text-muted">
+                          {t.percent}% ({t.correct}/{t.total})
+                        </span>
                       </div>
                       <div className="mt-1 h-2 rounded-full bg-line">
-                        <div className={`h-2 rounded-full ${scoreColor(t.percent)}`} style={{ width: `${t.percent}%` }} />
+                        <div
+                          className={`h-2 rounded-full ${scoreColor(t.percent)}`}
+                          style={{ width: `${t.percent}%` }}
+                        />
                       </div>
                     </div>
                   ))}
@@ -138,25 +198,42 @@ export default function Dashboard() {
               ) : (
                 <div className="mt-4 space-y-3">
                   {data.focus.map((f) => (
-                    <div key={f.topic} className="flex flex-wrap items-center gap-2 rounded-xl bg-page p-3 text-sm">
-                      <span className="font-semibold">{f.topic}</span>
-                      {f.quiz_percent !== null && (
-                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
-                          quiz {f.quiz_percent}%
-                        </span>
-                      )}
-                      {f.difficult_cards > 0 && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                          {f.difficult_cards} difficult card{f.difficult_cards > 1 ? 's' : ''}
-                        </span>
-                      )}
+                    <div
+                      key={f.topic}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-page p-3 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-[#000047]">{f.topic}</span>
+                        {f.quiz_percent !== null && (
+                          <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
+                            quiz {f.quiz_percent}%
+                          </span>
+                        )}
+                        {f.difficult_cards > 0 && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                            {f.difficult_cards} difficult card{f.difficult_cards > 1 ? 's' : ''}
+                          </span>
+                        )}
+                      </div>
+                      <Link
+                        to={`/visuals?topic=${encodeURIComponent(f.topic)}`}
+                        className="text-xs font-semibold text-brand hover:underline"
+                      >
+                        Visualize →
+                      </Link>
                     </div>
                   ))}
                   <div className="flex gap-2 pt-1">
-                    <Link to="/quizzes" className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark">
+                    <Link
+                      to="/quizzes"
+                      className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
+                    >
                       Practice a quiz
                     </Link>
-                    <Link to="/flashcards" className="rounded-xl border border-line px-4 py-2 text-xs font-semibold hover:bg-brand-soft">
+                    <Link
+                      to="/flashcards"
+                      className="rounded-xl border border-line px-4 py-2 text-xs font-semibold hover:bg-brand-soft"
+                    >
                       Study flashcards
                     </Link>
                   </div>
@@ -175,9 +252,9 @@ export default function Dashboard() {
                     <Link
                       key={c.id}
                       to={`/flashcards/${c.set_id}`}
-                      className="block rounded-xl bg-page p-3 text-sm hover:bg-brand-soft"
+                      className="block rounded-xl border border-line bg-page p-3 text-sm transition hover:border-brand hover:bg-brand-soft"
                     >
-                      <span className="font-semibold">{c.front}</span>
+                      <span className="font-semibold text-[#000047]">{c.front}</span>
                       <span className="ml-2 text-xs text-muted">{c.topic}</span>
                     </Link>
                   ))}
@@ -185,13 +262,19 @@ export default function Dashboard() {
               )}
             </Card>
 
-            <Card title="Study activity, last 14 days">
+            <Card title="Study activity (last 14 days)">
               <div className="mt-6 flex h-28 items-end gap-1.5">
                 {data.activity.map((d) => (
-                  <div key={d.date} className="flex flex-1 flex-col items-center justify-end" title={`${d.date}: ${d.count}`}>
+                  <div
+                    key={d.date}
+                    className="flex flex-1 flex-col items-center justify-end"
+                    title={`${d.date}: ${d.count}`}
+                  >
                     <div
                       className={`w-full rounded-t ${d.count > 0 ? 'bg-brand' : 'bg-line'}`}
-                      style={{ height: `${d.count > 0 ? Math.max(8, (d.count / maxActivity) * 80) : 4}px` }}
+                      style={{
+                        height: `${d.count > 0 ? Math.max(8, (d.count / maxActivity) * 80) : 4}px`,
+                      }}
                     />
                   </div>
                 ))}
@@ -201,25 +284,38 @@ export default function Dashboard() {
                 <span>today</span>
               </div>
               <p className="mt-3 text-xs text-muted">
-                Counts quiz attempts, questions asked, summaries made and cards reviewed.
+                Counts quiz attempts, questions asked, summaries, diagrams, and cards reviewed.
               </p>
             </Card>
 
-            <Card title="Your plan">
-              <Link to="/plans" className="mt-2 inline-block text-xs font-semibold text-brand hover:underline">View or change plan →</Link>
-              <p className="mt-3 text-sm font-semibold">
-                {data.plan === 'premium' ? 'Premium' : 'Free'} plan
+            <Card
+              title="Your plan"
+              action={
+                <Link to="/plans" className="text-xs font-semibold text-brand hover:underline">
+                  Manage plan →
+                </Link>
+              }
+            >
+              <p className="mt-3 text-sm font-bold text-[#000047]">
+                {data.plan === 'premium' ? '⭐ Premium' : 'Free'} plan
               </p>
               <div className="mt-3 flex justify-between text-sm">
                 <span className="text-muted">AI requests this month</span>
-                <span className="font-semibold">{data.ai_used} / {data.ai_limit}</span>
+                <span className="font-bold text-[#000047]">
+                  {data.ai_used} / {data.ai_limit}
+                </span>
               </div>
-              <div className="mt-1 h-2 rounded-full bg-line">
-                <div className="h-2 rounded-full bg-brand" style={{ width: `${aiPercent}%` }} />
+              <div className="mt-1.5 h-2.5 rounded-full bg-line">
+                <div
+                  className="h-2.5 rounded-full bg-gradient-to-r from-[#000047] to-[#000075]"
+                  style={{ width: `${aiPercent}%` }}
+                />
               </div>
               <div className="mt-3 flex justify-between text-sm">
                 <span className="text-muted">Documents</span>
-                <span className="font-semibold">{data.documents.count} / {data.documents.limit ?? 'unlimited'}</span>
+                <span className="font-bold text-[#000047]">
+                  {data.documents.count} / {data.documents.limit ?? 'unlimited'}
+                </span>
               </div>
             </Card>
           </div>

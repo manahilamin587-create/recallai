@@ -3,27 +3,49 @@ import { supabase } from './supabase'
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 
 async function getAccessToken(forceRefresh = false) {
-  if (forceRefresh) {
-    const { data, error } = await supabase.auth.refreshSession()
-    return error ? null : data.session?.access_token || null
+  let existingToken = null
+  try {
+    const { data } = await supabase.auth.getSession()
+    const session = data.session
+    existingToken = session?.access_token || null
+    const nowSec = Math.floor(Date.now() / 1000)
+    const needsRefresh =
+      forceRefresh || !session || (session.expires_at && session.expires_at - nowSec < 45)
+    if (!needsRefresh && existingToken) {
+      return existingToken
+    }
+  } catch {
+    // Fall through to refresh attempt
   }
-  const { data } = await supabase.auth.getSession()
-  const session = data.session
-  const nowSec = Math.floor(Date.now() / 1000)
-  if (!session || (session.expires_at && session.expires_at - nowSec < 30)) {
+
+  try {
     const refreshed = await supabase.auth.refreshSession()
-    return refreshed.error ? session?.access_token || null : refreshed.data.session?.access_token || null
+    if (!refreshed.error && refreshed.data?.session?.access_token) {
+      return refreshed.data.session.access_token
+    }
+  } catch {
+    // Transient network error reaching Supabase — keep existing token if we have one
   }
-  return session.access_token
+  return existingToken
+}
+
+async function safeFetch(url, options) {
+  try {
+    return await fetch(url, options)
+  } catch {
+    throw new Error(
+      'Could not connect to the RecallAI backend (port 3000). Check your internet connection and make sure the backend server is running.'
+    )
+  }
 }
 
 async function request(path, options = {}) {
-  let token = await getAccessToken(false)
+  const token = await getAccessToken(false)
   if (!token) {
     throw new Error('Your login session expired. Please sign out and sign in again.')
   }
 
-  let response = await fetch(`${API_URL}${path}`, {
+  let response = await safeFetch(`${API_URL}${path}`, {
     ...options,
     headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` },
   })
@@ -31,7 +53,7 @@ async function request(path, options = {}) {
   if (response.status === 401) {
     const freshToken = await getAccessToken(true)
     if (freshToken && freshToken !== token) {
-      response = await fetch(`${API_URL}${path}`, {
+      response = await safeFetch(`${API_URL}${path}`, {
         ...options,
         headers: { ...(options.headers || {}), Authorization: `Bearer ${freshToken}` },
       })
@@ -87,6 +109,12 @@ export const api = {
       json('POST', typeof payload === 'number' ? { count: payload } : payload)
     ),
   paperTrends: () => request('/api/paper-trends'),
+  listDiagrams: () => request('/api/diagrams'),
+  listDocumentDiagrams: (docId) => request(`/api/documents/${docId}/diagrams`),
+  createDocumentDiagram: (docId, payload) =>
+    request(`/api/documents/${docId}/diagrams`, json('POST', payload)),
+  createTopicDiagram: (payload) => request('/api/diagrams/from-topic', json('POST', payload)),
+  deleteDiagram: (id) => request(`/api/diagrams/${id}`, { method: 'DELETE' }),
   addYoutube: (url) => request('/api/youtube', json('POST', { url })),
   chat: (payload) => request('/api/chat', json('POST', payload)),
   listConversations: () => request('/api/conversations'),

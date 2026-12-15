@@ -254,11 +254,17 @@ export default function Papers() {
     setGeneratingNotes(false)
   }
 
-  async function handleAskTutor(e, overrideQuestion = null, overrideTopic = null) {
+  async function handleAskTutor(
+    e,
+    overrideQuestion = null,
+    overrideTopic = null,
+    overrideLang = null
+  ) {
     if (e) e.preventDefault()
     if (!analysis || askingTutor) return
     const q = (overrideQuestion ?? tutorQuestion).trim()
     const topic = overrideTopic ?? tutorTopic
+    const langToUse = overrideLang || tutorLang
     if (!q) return
     setError('')
     stopSpeaking()
@@ -270,7 +276,7 @@ export default function Papers() {
       const res = await api.askPaperTutor(analysis.id, {
         question: q,
         topic: topic || null,
-        language: tutorLang,
+        language: langToUse,
         style: tutorStyle,
       })
       setTutorMessages((list) => [
@@ -390,6 +396,18 @@ export default function Papers() {
     setActiveTab('tutor')
     const prompt = `Explain "${topicName}" clearly with concrete examples and tell me how to write a full-marks exam answer.`
     setTutorQuestion(prompt)
+  }
+
+  function askTutorAboutPracticeQuestion(q) {
+    setTutorTopic(q.topic || '')
+    setTutorLang(practiceLang)
+    setActiveTab('tutor')
+    const solutionPart = q.model_solution
+      ? `\n\nModel solution to walk me through:\n${q.model_solution.slice(0, 1500)}`
+      : ''
+    const prompt =
+      `Explain this exact practice exam question (${q.number}, ${q.marks} marks, topic: ${q.topic}) and walk me through the complete solution step by step with a simple intuitive example so I fully understand how to solve it in the exam:\n\nQuestion:\n${q.question}${solutionPart}`
+    handleAskTutor(null, prompt, q.topic || '', practiceLang)
   }
 
   const pastPaperDocs = documents.filter((d) => d.doc_kind === 'past_paper')
@@ -707,6 +725,12 @@ export default function Papers() {
                           >
                             Explain with example →
                           </button>
+                          <Link
+                            to={`/visuals?topic=${encodeURIComponent(t.topic)}&doc=${selectedDocId}`}
+                            className="rounded-lg border border-line bg-white px-2.5 py-1 font-semibold text-ink hover:border-brand hover:bg-brand-soft hover:text-brand"
+                          >
+                            🗺️ Visualize
+                          </Link>
                         </div>
                       </div>
                       <div className="mt-2.5 h-2.5 rounded-full bg-line">
@@ -989,10 +1013,11 @@ export default function Papers() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => jumpToTutorForTopic(q.topic)}
-                            className="rounded-xl border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-muted hover:text-brand"
+                            onClick={() => askTutorAboutPracticeQuestion(q)}
+                            disabled={askingTutor}
+                            className="rounded-xl border border-brand bg-brand-soft px-3.5 py-1.5 text-xs font-semibold text-brand hover:bg-brand hover:text-white disabled:opacity-50"
                           >
-                            Ask AI Tutor about this →
+                            ✨ Explain Question &amp; Solution with AI Tutor →
                           </button>
                         </div>
 

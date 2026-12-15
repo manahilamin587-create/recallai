@@ -24,10 +24,28 @@ export default function Register() {
     if (password.length < 8) return setError('Password must be at least 8 characters.')
     if (password !== confirm) return setError('Passwords do not match.')
     setBusy(true)
-    const { data, error } = await supabase.auth.signUp({ email, password })
+    let result = { data: null, error: null }
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        result = await supabase.auth.signUp({ email, password })
+        if (!result.error || !/failed to fetch|network/i.test(result.error.message || '')) break
+      } catch (err) {
+        result = { data: null, error: err }
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 800))
+      }
+    }
     setBusy(false)
-    if (error) return setError(error.message)
-    if (data.session) navigate('/dashboard')
+    if (result.error) {
+      const msg = result.error.message || ''
+      return setError(
+        /failed to fetch|network/i.test(msg)
+          ? 'Could not reach the authentication server. Check your internet connection and try again.'
+          : msg
+      )
+    }
+    if (result.data?.session) navigate('/dashboard')
     else setMessage('Account created. Check your email to confirm it, then log in.')
   }
 

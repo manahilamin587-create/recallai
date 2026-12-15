@@ -126,7 +126,7 @@ class PriorityNotesRequest(BaseModel):
 
 
 class TutorRequest(BaseModel):
-    question: str = Field(min_length=2, max_length=1000)
+    question: str = Field(min_length=2, max_length=4000)
     topic: Optional[str] = None
     language: str = "english"
     style: str = "example"
