@@ -726,10 +726,16 @@ export default function Papers() {
                             Explain with example →
                           </button>
                           <Link
-                            to={`/visuals?topic=${encodeURIComponent(t.topic)}&doc=${selectedDocId}`}
+                            to={`/visuals?topic=${encodeURIComponent(t.topic)}&doc=${selectedDocId}&tab=diagrams&auto=1`}
                             className="rounded-lg border border-line bg-white px-2.5 py-1 font-semibold text-ink hover:border-brand hover:bg-brand-soft hover:text-brand"
                           >
                             🗺️ Visualize
+                          </Link>
+                          <Link
+                            to={`/visuals?topic=${encodeURIComponent(t.topic)}&doc=${selectedDocId}&tab=video&auto=1`}
+                            className="rounded-lg border border-brand bg-brand-soft px-2.5 py-1 font-semibold text-brand hover:bg-brand hover:text-white"
+                          >
+                            🎬 Mini-Video
                           </Link>
                         </div>
                       </div>

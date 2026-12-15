@@ -337,6 +337,138 @@ def create_topic_diagram(body: TopicDiagramRequest, user=Depends(get_current_use
     }
 
 
+STORYBOARD_SYSTEM = """You are RecallAI, an animated educational video director (like 3Blue1Brown / Khan Academy for university exam prep).
+Create a clear, engaging 5-to-6 scene animated mini-video walkthrough that teaches the topic visually step by step (like solving an exam problem on an animated whiteboard OR animating how a data structure/algorithm actually works!).
+
+Choose the BEST `visual_type` for each scene:
+1. "formula_steps": For math, Master Theorem, recurrences, complexity proofs.
+   visual_data: {"steps": [{"label": "Step 1", "expr": "T(n) = 2T(n/2) + n", "note": "a=2, b=2, f(n)=n", "highlight": true}]}
+2. "array_bars": For sorting, searching, DP tables, array algorithms.
+   visual_data: {"values": [38, 27, 43, 3, 9], "active_indices": [0, 1], "sorted_indices": [], "status": "Compare 38 and 27"}
+3. "stack_queue": For Stack (LIFO) or Queue (FIFO) operations.
+   visual_data: {"structure": "stack", "items": ["10", "25", "40"], "highlight_index": 2, "operation": "PUSH(40) -> TOP"}
+4. "linked_list": For Linked Lists, pointers, traversals.
+   visual_data: {"nodes": ["12", "24", "36", "48"], "active_index": 1, "pointer_label": "curr -> next"}
+5. "concept_flow": For general concepts, OS/DB/Network flows, trees, comparisons.
+   visual_data: {"boxes": [{"title": "Divide", "detail": "Split n into two n/2 halves", "active": true}, {"title": "Conquer", "detail": "Solve subproblems recursively", "active": false}]}
+
+Return ONLY valid JSON in this exact shape:
+{
+  "title": "Short engaging video title",
+  "subtitle": "1-line exam goal (e.g. Solve T(n) = 2T(n/2) + n using Master Theorem)",
+  "scenes": [
+    {
+      "step": 1,
+      "heading": "Short scene heading",
+      "visual_type": "formula_steps|array_bars|stack_queue|linked_list|concept_flow",
+      "visual_data": { ... },
+      "narration": "Conversational 2-3 sentence teacher voiceover explaining this exact step clearly.",
+      "caption": "Punchy 1-line subtitle takeaway for the bottom of the video screen.",
+      "duration_sec": 7
+    }
+  ]
+}
+Make the progression genuinely visual and concrete (always use real numbers/values, e.g. a real recurrence or real array/stack values, never vague placeholders).
+__STYLE__"""
+
+
+class StoryboardRequest(BaseModel):
+    topic: str = Field(min_length=2, max_length=220)
+    language: str = "english"
+    document_id: Optional[str] = None
+
+
+def clean_storyboard_scenes(raw_scenes) -> list[dict]:
+    allowed = ("formula_steps", "array_bars", "stack_queue", "linked_list", "concept_flow")
+    cleaned = []
+    if not isinstance(raw_scenes, list):
+        return cleaned
+    for idx, item in enumerate(raw_scenes[:8], start=1):
+        if not isinstance(item, dict):
+            continue
+        heading = str(item.get("heading") or f"Step {idx}").strip()[:100]
+        vtype = str(item.get("visual_type") or "concept_flow").strip().lower()
+        if vtype not in allowed:
+            vtype = "concept_flow"
+        vdata = item.get("visual_data") if isinstance(item.get("visual_data"), dict) else {}
+        narration = str(item.get("narration") or "").strip()[:700]
+        caption = str(item.get("caption") or heading).strip()[:200]
+        raw_dur = item.get("duration_sec")
+        dur = int(raw_dur) if isinstance(raw_dur, (int, float)) and 3 <= raw_dur <= 18 else 7
+        cleaned.append(
+            {
+                "step": idx,
+                "heading": heading,
+                "visual_type": vtype,
+                "visual_data": vdata,
+                "narration": narration,
+                "caption": caption,
+                "duration_sec": dur,
+            }
+        )
+    return cleaned
+
+
+@router.post("/diagrams/storyboard", status_code=201)
+def create_storyboard(body: StoryboardRequest, user=Depends(get_current_user)):
+    used = _check_ai_limit(user["id"])
+    topic = body.topic.strip()
+    doc_context = ""
+    if body.document_id:
+        try:
+            doc = own_document(body.document_id, user["id"])
+            doc_context = f"\nRelated study document: {doc['title']}"
+        except HTTPException:
+            pass
+
+    style_instruction, is_roman_urdu = build_style_instruction("example", body.language)
+    if is_roman_urdu:
+        style_note = (
+            f"Write 'narration' and 'caption' in natural conversational Roman Urdu "
+            f"(Urdu written in English letters, keeping formulas and technical terms in English). {style_instruction}"
+        )
+    else:
+        style_note = "Keep narration friendly, crisp, and clear like a great exam tutor."
+
+    system = STORYBOARD_SYSTEM.replace("__STYLE__", style_note)
+    prompt = (
+        f"Create a 5-to-6 scene animated mini-video walkthrough explaining: '{topic}'.{doc_context}\n"
+        "Show a concrete worked example or live step-by-step data-structure/algorithm execution so the student understands visually without reading walls of text."
+    )
+    try:
+        data = parse_json(generate_json(system, prompt))
+    except HTTPException:
+        raise
+    except AIUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error))
+    except Exception as error:
+        print(f"Storyboard generation failed: {error!r}")
+        raise HTTPException(
+            status_code=502,
+            detail="Could not generate the animated mini-video right now. Please try again.",
+        )
+
+    scenes = clean_storyboard_scenes(data.get("scenes") if isinstance(data, dict) else None)
+    if not scenes:
+        raise HTTPException(
+            status_code=502,
+            detail="The AI returned an empty storyboard. Please try again.",
+        )
+
+    storyboard = {
+        "title": str(data.get("title") or topic).strip()[:120],
+        "subtitle": str(data.get("subtitle") or "").strip()[:200],
+        "language": "roman_urdu" if is_roman_urdu else "english",
+        "scenes": scenes,
+    }
+    supabase.table("usage_logs").insert({"user_id": user["id"], "action": "ai_diagram"}).execute()
+    return {
+        "storyboard": storyboard,
+        "ai_used": used["ai_used"] + 1,
+        "ai_limit": used["ai_limit"],
+    }
+
+
 @router.get("/documents/{doc_id}/diagrams")
 def list_document_diagrams(doc_id: str, user=Depends(get_current_user)):
     document = own_document(doc_id, user["id"])

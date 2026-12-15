@@ -114,6 +114,7 @@ export const api = {
   createDocumentDiagram: (docId, payload) =>
     request(`/api/documents/${docId}/diagrams`, json('POST', payload)),
   createTopicDiagram: (payload) => request('/api/diagrams/from-topic', json('POST', payload)),
+  createStoryboard: (payload) => request('/api/diagrams/storyboard', json('POST', payload)),
   deleteDiagram: (id) => request(`/api/diagrams/${id}`, { method: 'DELETE' }),
   addYoutube: (url) => request('/api/youtube', json('POST', { url })),
   chat: (payload) => request('/api/chat', json('POST', payload)),

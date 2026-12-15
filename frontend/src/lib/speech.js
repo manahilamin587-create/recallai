@@ -565,7 +565,7 @@ export function speechErrorMessage(errorCode) {
 }
 
 export const VOICE_COMMANDS_HINT =
-  'dashboard, library, ask AI, chat, quizzes, flashcards, past papers, visuals, plans'
+  'dashboard, library, ask sources, general ai, past papers, visuals, quizzes, flashcards, plans, "start typing", "send", "stop voice"'
 
 export function matchNavCommand(rawTranscript) {
   const text = String(rawTranscript || '')
@@ -577,13 +577,14 @@ export function matchNavCommand(rawTranscript) {
   if (!text) return null
 
   const rules = [
+    { match: /\b(general\s*ai|general\s*tutor|ai\s*tutor|tutor)\b/, path: '/tutor', label: 'General AI Tutor' },
     { match: /\b(dashboard|home)\b/, path: '/dashboard', label: 'Dashboard' },
     { match: /\b(library|documents|docs)\b/, path: '/library', label: 'Library' },
-    { match: /\b(ask\s*ai|chat|ask)\b/, path: '/chat', label: 'Ask AI' },
+    { match: /\b(ask\s*sources?|ask\s*ai|chat|sources?)\b/, path: '/chat', label: 'Ask From Sources' },
     { match: /\b(quizzes|quiz)\b/, path: '/quizzes', label: 'Quizzes' },
     { match: /\b(flashcards|flashcard|cards)\b/, path: '/flashcards', label: 'Flashcards' },
     { match: /\b(past\s*papers?|papers?)\b/, path: '/papers', label: 'Past Papers' },
-    { match: /\b(visuals?|diagrams?|mind\s*maps?)\b/, path: '/visuals', label: 'Visuals' },
+    { match: /\b(visuals?|visual\s*studio|diagrams?|mind\s*maps?|simulators?|videos?)\b/, path: '/visuals', label: 'Visual Studio' },
     { match: /\b(plans|plan|pricing)\b/, path: '/plans', label: 'Plans' },
   ]
 

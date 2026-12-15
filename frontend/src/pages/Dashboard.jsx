@@ -8,11 +8,11 @@ const scoreColor = (p) => (p >= 70 ? 'bg-emerald-500' : p >= 40 ? 'bg-amber-400'
 
 const QUICK_ACTIONS = [
   { to: '/library', icon: '📚', title: 'Library & YouTube', desc: 'Upload PDFs or lecture links' },
+  { to: '/chat', icon: '📄', title: 'Ask From Sources', desc: 'Exact page & minute citations' },
+  { to: '/tutor', icon: '✨', title: 'General AI Tutor', desc: 'Overall explanations & examples' },
   { to: '/papers', icon: '📝', title: 'Past Papers', desc: 'Priority topics & exam prep' },
-  { to: '/visuals', icon: '🧠', title: 'Visual Studio', desc: 'Mind maps & focus checks' },
-  { to: '/chat', icon: '💬', title: 'Ask AI Tutor', desc: 'English or Roman Urdu' },
-  { to: '/quizzes', icon: '✅', title: 'Practice Quizzes', desc: 'Test your recall' },
-  { to: '/flashcards', icon: '🗂️', title: 'Flashcards', desc: 'Review difficult concepts' },
+  { to: '/visuals', icon: '🧠', title: 'Visual Studio', desc: 'Mind maps, videos & simulators' },
+  { to: '/quizzes', icon: '✅', title: 'Quizzes & Cards', desc: 'Practice & review weak areas' },
 ]
 
 function Stat({ label, value, hint }) {
