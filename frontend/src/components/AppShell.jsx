@@ -25,6 +25,10 @@ const NAV_GROUPS = [
     ],
   },
   {
+    label: 'Career & Global',
+    items: [{ to: '/opportunities', icon: '🌍', label: 'Opportunities & Prep' }],
+  },
+  {
     label: 'Account',
     items: [{ to: '/plans', icon: '⭐', label: 'Plans & Usage' }],
   },
@@ -37,6 +41,7 @@ const PAGE_TITLES = {
   '/tutor': 'General AI Tutor',
   '/papers': 'Past Papers Analyzer',
   '/planner': 'Revision Planner & Calendar',
+  '/opportunities': 'Global Opportunities & Career Prep',
   '/visuals': 'Visual Learning Studio',
   '/quizzes': 'Practice Quizzes',
   '/flashcards': 'Flashcards',

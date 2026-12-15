@@ -102,3 +102,8 @@
 - Phase 3.1 (`008_spaced_repetition.sql`, `services/spaced.py`, `tests/test_spaced.py`): SM-2 spaced repetition (`Again / Hard / Good / Easy` with interval previews), cross-set "Due today" queue (`/api/flashcards/due`), and Dashboard due count
 - Phase 3.2 (`009_study_planner.sql`, `services/planner.py`, `routers/study_plans.py`, `Planner.jsx`): rule-based revision planner prioritizing weak topics & difficult flashcards (0 AI requests), interactive monthly Calendar View + Day-by-Day List, browser Notification reminders, `.ics` calendar export, and Dashboard "Today's revision tasks" widget
 - Phase 3.3 (`010_mock_exam.sql`, `routers/quizzes.py`, `Quizzes.jsx`, `QuizTake.jsx`): Timed Mock Exam mode (10/20/30 questions, live countdown timer, auto-submit at 00:00, time-used display, and per-topic performance breakdown)
+
+## Extension: Global Opportunities & Career Prep Hub (done)
+- Migration `014_opportunities.sql` creates `public.opportunity_saves` with Row Level Security
+- New backend router `routers/opportunities.py`: auto-detects what the student is studying from their library/papers/quizzes/diagrams, recommends international universities/exchange programs/scholarships by selected countries, recommends internships & graduate programs by country and multiple cities (e.g. Lahore, Islamabad, Karachi, Remote), and generates technical interview & application prep guides with concrete examples (English or Roman Urdu)
+- New `/opportunities` page (`Opportunities.jsx`), sidebar section `Career & Global`, and voice commands (`"opportunities"`, `"internships"`, `"exchange"`, `"universities"`)
