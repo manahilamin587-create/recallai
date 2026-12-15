@@ -55,6 +55,7 @@ export default function Chat() {
   const [selected, setSelected] = useState([])
   const [style, setStyle] = useState('beginner')
   const [language, setLanguage] = useState('english')
+  const [generalAi, setGeneralAi] = useState(false)
   const [messages, setMessages] = useState([])
   const [conversations, setConversations] = useState([])
   const [conversationId, setConversationId] = useState(null)
@@ -80,6 +81,7 @@ export default function Chat() {
   const selectedRef = useRef([])
   const styleRef = useRef('beginner')
   const languageRef = useRef('english')
+  const generalAiRef = useRef(false)
   const conversationIdRef = useRef(null)
   const loadingRef = useRef(false)
   const limitReachedRef = useRef(false)
@@ -144,6 +146,10 @@ export default function Chat() {
   useEffect(() => {
     languageRef.current = language
   }, [language])
+
+  useEffect(() => {
+    generalAiRef.current = generalAi
+  }, [generalAi])
 
   useEffect(() => {
     conversationIdRef.current = conversationId
@@ -280,7 +286,7 @@ export default function Chat() {
       if (
         autoSendRef.current &&
         spoken.length >= 3 &&
-        selectedRef.current.length > 0 &&
+        (selectedRef.current.length > 0 || generalAiRef.current) &&
         !loadingRef.current &&
         !limitReachedRef.current
       ) {
@@ -298,7 +304,7 @@ export default function Chat() {
 
   async function sendQuestion(rawText) {
     const text = rawText.trim()
-    if (!text || loadingRef.current || selectedRef.current.length === 0 || limitReachedRef.current) return
+    if (!text || loadingRef.current || (selectedRef.current.length === 0 && !generalAiRef.current) || limitReachedRef.current) return
     transcriptRef.current = ''
     setError('')
     setVoiceError('')
@@ -311,11 +317,13 @@ export default function Chat() {
     try {
       const usedStyle = styleRef.current
       const usedLanguage = languageRef.current
+      const usedGeneralAi = generalAiRef.current
       const result = await api.chat({
         question: text,
         document_ids: selectedRef.current,
         style: usedStyle,
         language: usedLanguage,
+        general_ai: usedGeneralAi,
         conversation_id: conversationIdRef.current,
       })
       let assistantIdx = -1
@@ -330,6 +338,7 @@ export default function Chat() {
             sources: result.sources,
             style: usedStyle,
             language: usedLanguage,
+            generalAi: Boolean(result.general_ai),
           },
         ]
       })
@@ -460,6 +469,21 @@ export default function Chat() {
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>
+
+            <label className="mt-4 flex cursor-pointer items-start gap-2 rounded-xl border border-line bg-page p-3 text-xs">
+              <input
+                type="checkbox"
+                checked={generalAi}
+                onChange={(e) => setGeneralAi(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <strong className="block text-ink">General AI + Examples</strong>
+                <span className="text-muted">
+                  Answer with general knowledge &amp; examples even beyond your uploaded notes.
+                </span>
+              </span>
+            </label>
           </div>
 
           {usage && usage.ai_limit && (
@@ -504,6 +528,11 @@ export default function Chat() {
                       m.found ? 'bg-brand-soft' : 'bg-amber-50 text-amber-900'
                     }`}
                   >
+                    {m.generalAi && (
+                      <p className="mb-2 inline-block rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+                        ✨ General AI with examples — verify with your syllabus
+                      </p>
+                    )}
                     <p dir="auto" className="whitespace-pre-wrap leading-relaxed">{renderText(m.text)}</p>
                     {speechSynthSupported && (
                       <div className="mt-2 flex items-center gap-2">
@@ -600,9 +629,11 @@ export default function Chat() {
                 placeholder={
                   listening
                     ? 'Listening...'
-                    : selected.length === 0
-                      ? 'Tick at least one document first'
-                      : 'Ask a question...'
+                    : selected.length === 0 && !generalAi
+                      ? 'Tick at least one document (or enable General AI mode)'
+                      : generalAi
+                        ? 'Ask any exam topic — get explanations with examples...'
+                        : 'Ask a question...'
                 }
                 className="min-w-0 flex-1 rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none placeholder:text-muted focus:border-brand"
               />
@@ -610,7 +641,7 @@ export default function Chat() {
                 <button
                   type="button"
                   onClick={listening ? stopListening : startListening}
-                  disabled={loading || selected.length === 0 || limitReached}
+                  disabled={loading || (selected.length === 0 && !generalAi) || limitReached}
                   title={listening ? 'Stop listening' : 'Speak your question'}
                   className={`rounded-xl border px-4 py-3 text-sm font-semibold transition disabled:opacity-50 ${
                     listening
@@ -622,7 +653,7 @@ export default function Chat() {
                 </button>
               )}
               <button
-                disabled={loading || selected.length === 0 || limitReached}
+                disabled={loading || (selected.length === 0 && !generalAi) || limitReached}
                 className="rounded-xl bg-brand px-6 py-3 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
               >
                 Ask
