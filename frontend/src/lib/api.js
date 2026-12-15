@@ -87,6 +87,12 @@ export const api = {
       json('POST', typeof payload === 'number' ? { count: payload } : payload)
     ),
   paperTrends: () => request('/api/paper-trends'),
+  listDiagrams: () => request('/api/diagrams'),
+  listDocumentDiagrams: (docId) => request(`/api/documents/${docId}/diagrams`),
+  createDocumentDiagram: (docId, payload) =>
+    request(`/api/documents/${docId}/diagrams`, json('POST', payload)),
+  createTopicDiagram: (payload) => request('/api/diagrams/from-topic', json('POST', payload)),
+  deleteDiagram: (id) => request(`/api/diagrams/${id}`, { method: 'DELETE' }),
   addYoutube: (url) => request('/api/youtube', json('POST', { url })),
   chat: (payload) => request('/api/chat', json('POST', payload)),
   listConversations: () => request('/api/conversations'),

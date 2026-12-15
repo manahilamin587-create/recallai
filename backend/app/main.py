@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import get_current_user
 from app.config import FRONTEND_ORIGINS
-from app.routers import chat, dashboard, documents, flashcards, papers, plans, quizzes, summaries, youtube
+from app.routers import chat, dashboard, diagrams, documents, flashcards, papers, plans, quizzes, summaries, youtube
 from app.routers.documents import get_plan
 
 app = FastAPI(title="RecallAI API", version="0.8.0")
@@ -24,6 +24,7 @@ app.include_router(dashboard.router)
 app.include_router(plans.router)
 app.include_router(youtube.router)
 app.include_router(papers.router)
+app.include_router(diagrams.router)
 
 
 @app.get("/health", tags=["system"])

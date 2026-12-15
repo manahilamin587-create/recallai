@@ -707,6 +707,12 @@ export default function Papers() {
                           >
                             Explain with example →
                           </button>
+                          <Link
+                            to={`/visuals?topic=${encodeURIComponent(t.topic)}&doc=${selectedDocId}`}
+                            className="rounded-lg border border-line bg-white px-2.5 py-1 font-semibold text-ink hover:border-brand hover:bg-brand-soft hover:text-brand"
+                          >
+                            🗺️ Visualize
+                          </Link>
                         </div>
                       </div>
                       <div className="mt-2.5 h-2.5 rounded-full bg-line">

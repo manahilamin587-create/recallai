@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import AppShell from '../components/AppShell.jsx'
+import VisualCard from '../components/VisualCard.jsx'
 import { api } from '../lib/api'
 
 const KINDS = [
@@ -32,11 +33,19 @@ const numberClass =
 export default function DocumentView() {
   const { id } = useParams()
   const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState(searchParams.get('tab') === 'notes' ? 'notes' : 'pages')
+  const [tab, setTab] = useState(
+    ['notes', 'diagrams'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'pages'
+  )
   const [data, setData] = useState(null)
   const [page, setPage] = useState(Number(searchParams.get('page')) || 1)
   const [error, setError] = useState('')
   const [summaries, setSummaries] = useState([])
+  const [diagrams, setDiagrams] = useState([])
+  const [diagramKind, setDiagramKind] = useState('mindmap')
+  const [diagramTopic, setDiagramTopic] = useState('')
+  const [diagramLang, setDiagramLang] = useState('english')
+  const [generatingDiagram, setGeneratingDiagram] = useState(false)
+  const [regeneratingDiagramId, setRegeneratingDiagramId] = useState(null)
   const [kind, setKind] = useState('summary')
   const [style, setStyle] = useState('beginner')
   const [language, setLanguage] = useState('english')
@@ -48,6 +57,7 @@ export default function DocumentView() {
   useEffect(() => {
     api.getPages(id).then(setData).catch((e) => setError(e.message))
     api.listSummaries(id).then((r) => setSummaries(r.summaries)).catch(() => {})
+    api.listDocumentDiagrams(id).then((r) => setDiagrams(r.diagrams || [])).catch(() => {})
   }, [id])
 
   const isVideo = data?.document?.source_type === 'youtube'
@@ -83,6 +93,62 @@ export default function DocumentView() {
     try {
       await api.deleteSummary(item.id)
       setSummaries((list) => list.filter((x) => x.id !== item.id))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function generateDiagram(e) {
+    e.preventDefault()
+    if (generatingDiagram) return
+    setError('')
+    setGeneratingDiagram(true)
+    try {
+      const res = await api.createDocumentDiagram(id, {
+        kind: diagramKind,
+        topic: diagramTopic.trim() || null,
+        page_from: pageFrom ? Number(pageFrom) : null,
+        page_to: pageTo ? Number(pageTo) : null,
+        language: diagramLang,
+        use_general_ai: true,
+      })
+      if (res?.diagram) {
+        setDiagrams((list) => [res.diagram, ...list])
+      }
+    } catch (err) {
+      setError(err.message)
+    }
+    setGeneratingDiagram(false)
+  }
+
+  async function regenerateDiagram(d) {
+    if (regeneratingDiagramId) return
+    setError('')
+    setRegeneratingDiagramId(d.id)
+    try {
+      const res = await api.createDocumentDiagram(id, {
+        kind: d.kind,
+        topic: d.title,
+        page_from: d.page_from || null,
+        page_to: d.page_to || null,
+        language: diagramLang,
+        use_general_ai: true,
+      })
+      if (res?.diagram) {
+        await api.deleteDiagram(d.id).catch(() => {})
+        setDiagrams((list) => [res.diagram, ...list.filter((x) => x.id !== d.id)])
+      }
+    } catch (err) {
+      setError(err.message)
+    }
+    setRegeneratingDiagramId(null)
+  }
+
+  async function removeDiagram(d) {
+    if (!window.confirm(`Delete "${d.title}"?`)) return
+    try {
+      await api.deleteDiagram(d.id)
+      setDiagrams((list) => list.filter((x) => x.id !== d.id))
     } catch (err) {
       setError(err.message)
     }
@@ -127,6 +193,9 @@ export default function DocumentView() {
             </button>
             <button onClick={() => setTab('notes')} className={tabClass('notes')}>
               Summaries and notes ({summaries.length})
+            </button>
+            <button onClick={() => setTab('diagrams')} className={tabClass('diagrams')}>
+              🧠 Diagrams ({diagrams.length})
             </button>
             <Link
               to={`/chat?doc=${id}`}
@@ -269,6 +338,80 @@ export default function DocumentView() {
                       <ReactMarkdown>{s.content}</ReactMarkdown>
                     </div>
                   </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {tab === 'diagrams' && (
+            <>
+              <form onSubmit={generateDiagram} className="mt-6 rounded-2xl border border-line bg-card p-6">
+                <h2 className="font-bold">Create Visual Diagram &amp; Branching Mind Map</h2>
+                <div className="mt-4 grid gap-4 md:grid-cols-4">
+                  <label className="text-sm font-semibold">
+                    Diagram type
+                    <select
+                      value={diagramKind}
+                      onChange={(e) => setDiagramKind(e.target.value)}
+                      className={`mt-1 ${selectClass}`}
+                    >
+                      <option value="mindmap">🧠 Mind Map (Branches)</option>
+                      <option value="flowchart">🔀 Flowchart</option>
+                      <option value="erd">🗄️ ER Diagram</option>
+                      <option value="class">📦 Class Diagram</option>
+                      <option value="sequence">⏱️ Sequence Diagram</option>
+                    </select>
+                  </label>
+                  <label className="text-sm font-semibold">
+                    Language
+                    <select
+                      value={diagramLang}
+                      onChange={(e) => setDiagramLang(e.target.value)}
+                      className={`mt-1 ${selectClass}`}
+                    >
+                      <option value="english">English</option>
+                      <option value="roman_urdu">Roman Urdu</option>
+                    </select>
+                  </label>
+                  <label className="text-sm font-semibold">
+                    Focus topic (optional)
+                    <input
+                      value={diagramTopic}
+                      onChange={(e) => setDiagramTopic(e.target.value)}
+                      placeholder="Leave blank for whole doc"
+                      className={`mt-1 ${selectClass}`}
+                    />
+                  </label>
+                  <div className="flex items-end">
+                    <button
+                      disabled={generatingDiagram}
+                      className="w-full rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                    >
+                      {generatingDiagram ? 'Drawing...' : '✨ Generate Visual'}
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-muted">
+                  Breaks topics into visual branches with examples, memory hooks, downloadable SVG, and quick attention checks.
+                </p>
+              </form>
+
+              {diagrams.length === 0 && (
+                <div className="mt-6 rounded-2xl border border-line bg-card p-10 text-center text-muted">
+                  No visual diagrams saved for this {isVideo ? 'video' : 'document'} yet. Generate your first mind map or flowchart above!
+                </div>
+              )}
+
+              <div className="mt-6 space-y-6">
+                {diagrams.map((d, idx) => (
+                  <VisualCard
+                    key={d.id}
+                    diagram={d}
+                    enableFocusNudge={idx === 0}
+                    regenerating={regeneratingDiagramId === d.id}
+                    onRegenerate={() => regenerateDiagram(d)}
+                    onDelete={() => removeDiagram(d)}
+                  />
                 ))}
               </div>
             </>

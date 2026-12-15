@@ -84,3 +84,10 @@
 - New backend router `routers/papers.py`: upload folder/ZIP/images/PDFs as a past-paper pack, extract questions & compute topic weightage + High/Medium/Low priority ranking in code, generate priority-wise study notes with examples (English or Roman Urdu), General AI exam tutor with examples, original practice quiz generator, and cross-paper trends
 - Added optional "General AI + Examples" toggle in Ask AI (off by default so grounded mode stays the default)
 - New `/papers` page (`Papers.jsx`), Past Papers nav link, Library past-paper flag, and voice command `"past papers"`
+
+## Phase 5.1 (Extension): Visual Learning Studio, Mermaid diagrams & attention checks (done)
+- Migration `013_diagrams.sql` creates `public.diagrams` (`mindmap | flowchart | erd | class | sequence`, Mermaid code, explanation, interactive `branches` JSONB) with Row Level Security
+- Installed `mermaid` in the frontend (`securityLevel: "strict"`) with zoom controls, SVG download, and graceful syntax-error recovery with Regenerate
+- New backend router `routers/diagrams.py`: generates diagrams + sub-topic branch cards (examples, memory hooks, attention-check questions) from any document/YouTube lecture/past paper OR any custom topic via General AI (English or Roman Urdu)
+- New `/visuals` page (`VisualStudio.jsx`), `Diagrams` tab on `DocumentView.jsx`, `🗺️ Visualize` links from Past Paper priority topics, interactive color-coded branch explorer, and Focus Mode attention checks with gentle idle reminders
+- Also upgraded Past Papers practice generation to match real exam formats (subjective/numerical/derivation/proof with marks and step-by-step model solutions instead of forcing MCQs) and added General AI + Examples access to YouTube videos and DocumentView
