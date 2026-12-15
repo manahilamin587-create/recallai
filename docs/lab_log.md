@@ -92,3 +92,7 @@
 - New `/visuals` page (`VisualStudio.jsx`), `Diagrams` tab on `DocumentView.jsx`, `🗺️ Visualize` links from Past Paper priority topics, interactive color-coded branch explorer, and Focus Mode attention checks with gentle idle reminders
 - Also upgraded Past Papers practice generation to match real exam formats (subjective/numerical/derivation/proof with marks and step-by-step model solutions instead of forcing MCQs) and added General AI + Examples access to YouTube videos and DocumentView
 - UI & reliability polish: redesigned the workspace around a deep-navy (`#000075` / `#000047`) theme with an organized grouped left sidebar + mobile drawer, split-screen auth pages, upgraded Landing & Dashboard, direct practice-question + solution walkthrough in Past Papers AI Tutor, and resilient auth/network retry handling
+- Hands-free continuous voice control (`VoiceContext`): stays active across page navigation, supports `"start typing"` → live dictation → `"send"`, `"roman urdu"` / `"english"`, and `"stop voice"`
+- Separated **Ask From Sources** (`/chat`, strictly grounded with page/minute citations) from **General AI Tutor** (`/tutor`, general knowledge + examples)
+- Added **Animated Mini-Video Explainer** (`POST /api/diagrams/storyboard` + `MiniVideoPlayer`) with English/Roman Urdu voiceover and **Live Interactive Simulators** (Master Theorem Video Solver, Stack & Queue Live Working, Bubble Sort Visualizer), plus auto-generation when clicking Visualize / Mini-Video from Past Papers
+- Removed Vite DevTools floating badge (`Unauthorized`) in `vite.config.js`

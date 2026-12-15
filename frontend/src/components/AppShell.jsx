@@ -1,14 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext.jsx'
-import {
-  VOICE_COMMANDS_HINT,
-  getSpeechRecognition,
-  isSpeechRecognitionSupported,
-  matchNavCommand,
-  speechErrorMessage,
-} from '../lib/speech'
+import { useVoice } from '../context/VoiceContext.jsx'
 
 const NAV_GROUPS = [
   {
@@ -16,7 +10,8 @@ const NAV_GROUPS = [
     items: [
       { to: '/dashboard', icon: '📊', label: 'Dashboard' },
       { to: '/library', icon: '📚', label: 'Library' },
-      { to: '/chat', icon: '💬', label: 'Ask AI' },
+      { to: '/chat', icon: '📄', label: 'Ask From Sources' },
+      { to: '/tutor', icon: '✨', label: 'General AI Tutor' },
     ],
   },
   {
@@ -37,7 +32,8 @@ const NAV_GROUPS = [
 const PAGE_TITLES = {
   '/dashboard': 'Dashboard',
   '/library': 'Study Library',
-  '/chat': 'Ask AI Tutor',
+  '/chat': 'Ask From Sources',
+  '/tutor': 'General AI Tutor',
   '/papers': 'Past Papers Analyzer',
   '/visuals': 'Visual Learning Studio',
   '/quizzes': 'Practice Quizzes',
@@ -64,91 +60,15 @@ export default function AppShell({ children }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { session } = useAuth()
+  const voice = useVoice()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [listening, setListening] = useState(false)
-  const [voiceFeedback, setVoiceFeedback] = useState(null)
-  const recognitionRef = useRef(null)
-  const clearTimerRef = useRef(null)
-  const speechSupported = isSpeechRecognitionSupported()
 
   useEffect(() => {
     setMobileMenuOpen(false)
   }, [location.pathname])
 
-  useEffect(() => {
-    return () => {
-      recognitionRef.current?.abort?.()
-      if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
-    }
-  }, [])
-
-  function stopVoiceNav() {
-    recognitionRef.current?.stop?.()
-  }
-
-  function startVoiceNav() {
-    const Recognition = getSpeechRecognition()
-    if (!Recognition) return
-    if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
-
-    const recognition = new Recognition()
-    recognition.lang = 'en-US'
-    recognition.interimResults = false
-    recognition.continuous = false
-    recognitionRef.current = recognition
-
-    let gotResult = false
-
-    recognition.onstart = () => {
-      setListening(true)
-      setVoiceFeedback({
-        kind: 'info',
-        text: `Listening... Say: ${VOICE_COMMANDS_HINT}. (Speech is processed by your browser.)`,
-      })
-    }
-
-    recognition.onresult = (event) => {
-      gotResult = true
-      const heard = event.results?.[0]?.[0]?.transcript?.trim() || ''
-      const matched = matchNavCommand(heard)
-      if (matched) {
-        setVoiceFeedback({
-          kind: 'success',
-          text: `Heard "${heard}" — opening ${matched.label}.`,
-        })
-        navigate(matched.path)
-        clearTimerRef.current = setTimeout(() => setVoiceFeedback(null), 3000)
-      } else {
-        setVoiceFeedback({
-          kind: 'warn',
-          text: `Heard "${heard || 'nothing'}" — command not recognized. Try: ${VOICE_COMMANDS_HINT}.`,
-        })
-      }
-    }
-
-    recognition.onerror = (event) => {
-      const msg = speechErrorMessage(event.error)
-      setVoiceFeedback(msg ? { kind: 'warn', text: msg } : null)
-      setListening(false)
-    }
-
-    recognition.onend = () => {
-      setListening(false)
-      recognitionRef.current = null
-      if (!gotResult) {
-        setVoiceFeedback((cur) => (cur?.kind === 'info' ? null : cur))
-      }
-    }
-
-    try {
-      recognition.start()
-    } catch {
-      setListening(false)
-      setVoiceFeedback({ kind: 'warn', text: 'Could not start voice navigation. Please try again.' })
-    }
-  }
-
   async function logout() {
+    voice?.stopVoice?.()
     await supabase.auth.signOut()
     navigate('/')
   }
@@ -165,7 +85,7 @@ export default function AppShell({ children }) {
             📚
           </span>
           <div>
-            <span className="block text-lg font-extrabold tracking-tight text-white leading-none">
+            <span className="block text-lg font-extrabold leading-none tracking-tight text-white">
               Recall<span className="text-blue-200">AI</span>
             </span>
             <span className="mt-0.5 block text-[11px] font-medium text-blue-200/80">
@@ -255,24 +175,26 @@ export default function AppShell({ children }) {
               >
                 ☰
               </button>
-              <div>
-                <p className="text-sm font-extrabold text-[#000047] sm:text-base">{pageTitle}</p>
-              </div>
+              <p className="text-sm font-extrabold text-[#000047] sm:text-base">{pageTitle}</p>
             </div>
 
             <div className="flex items-center gap-2.5">
-              {speechSupported ? (
+              {voice?.supported ? (
                 <button
                   type="button"
-                  onClick={listening ? stopVoiceNav : startVoiceNav}
-                  title="Voice navigation commands (speech is processed by your browser)"
+                  onClick={voice.toggleVoice}
+                  title="Hands-free voice control stays active across all pages until you say 'stop voice' or click stop"
                   className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
-                    listening
+                    voice.enabled
                       ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
                       : 'border-line bg-page text-ink hover:border-brand hover:bg-brand-soft hover:text-brand'
                   }`}
                 >
-                  {listening ? '⏹ Stop' : '🎤 Voice'}
+                  {voice.enabled
+                    ? voice.mode === 'dictation'
+                      ? '✍️ Typing · Stop Voice'
+                      : '🔴 Hands-Free ON · Stop'
+                    : '🎤 Hands-Free Voice'}
                 </button>
               ) : (
                 <span className="hidden text-xs text-muted md:inline" title="Use Chrome for voice commands">
@@ -280,34 +202,31 @@ export default function AppShell({ children }) {
                 </span>
               )}
               <Link
-                to="/chat?general=1"
+                to="/tutor"
                 className="hidden rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-dark sm:inline-flex sm:items-center sm:gap-1.5 sm:text-sm"
               >
-                ✨ Ask AI
+                ✨ General AI
               </Link>
             </div>
           </div>
 
-          {voiceFeedback && (
-            <div className="border-t border-line bg-brand-soft/70">
+          {voice?.feedback && (
+            <div className="border-t border-line bg-brand-soft/80">
               <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2 text-xs sm:px-8">
                 <span
                   className={
-                    voiceFeedback.kind === 'warn'
+                    voice.feedback.kind === 'warn'
                       ? 'font-medium text-amber-900'
-                      : voiceFeedback.kind === 'success'
+                      : voice.feedback.kind === 'success'
                         ? 'font-semibold text-brand'
                         : 'text-ink'
                   }
                 >
-                  {voiceFeedback.text}
+                  {voice.feedback.text}
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (listening) stopVoiceNav()
-                    setVoiceFeedback(null)
-                  }}
+                  onClick={voice.clearFeedback}
                   className="font-semibold text-muted hover:text-ink"
                   aria-label="Dismiss voice banner"
                 >

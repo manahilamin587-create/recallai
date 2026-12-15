@@ -201,13 +201,13 @@ export default function DocumentView() {
               to={`/chat?doc=${id}`}
               className="rounded-xl border border-line bg-card px-5 py-2 text-sm font-semibold hover:bg-brand-soft"
             >
-              Ask AI
+              📄 Ask From Sources
             </Link>
             <Link
-              to={`/chat?doc=${id}&general=1`}
+              to={`/tutor?topic=${encodeURIComponent(data.document.title)}`}
               className="rounded-xl border border-brand bg-brand-soft px-5 py-2 text-sm font-semibold text-brand hover:bg-brand hover:text-white"
             >
-              ✨ Ask General AI + Examples
+              ✨ General AI Tutor
             </Link>
           </div>
 
