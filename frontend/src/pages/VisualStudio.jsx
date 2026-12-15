@@ -14,14 +14,25 @@ const KINDS = [
   ['sequence', '⏱️ Sequence Diagram (Interactions)'],
 ]
 
-const QUICK_TOPICS = [
-  'Master Theorem (DAA)',
-  'Recursion Tree Method',
-  'Divide and Conquer Algorithms',
-  'Stack, Queue & Linked List',
-  'Dynamic Programming vs Greedy',
-  'Database Normalization (1NF to BCNF)',
-]
+const VIDEO_HISTORY_KEY = 'recallai_video_history_v1'
+
+function loadVideoHistory() {
+  try {
+    const raw = localStorage.getItem(VIDEO_HISTORY_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function saveVideoHistory(items) {
+  try {
+    localStorage.setItem(VIDEO_HISTORY_KEY, JSON.stringify(items.slice(0, 15)))
+  } catch {
+    // Ignore storage quota issues
+  }
+}
 
 export default function VisualStudio() {
   const [searchParams] = useSearchParams()
@@ -52,6 +63,7 @@ export default function VisualStudio() {
   // Mini-Video Storyboard state
   const [videoTopic, setVideoTopic] = useState(initialTopic)
   const [videoLang, setVideoLang] = useState('english')
+  const [videoHistory, setVideoHistory] = useState(() => loadVideoHistory())
   const [storyboard, setStoryboard] = useState(null)
   const [generatingVideo, setGeneratingVideo] = useState(false)
 
@@ -138,7 +150,18 @@ export default function VisualStudio() {
         document_id: initialDoc || null,
       })
       if (res?.storyboard) {
+        const entry = {
+          id: `${Date.now()}`,
+          topic: t,
+          created_at: new Date().toISOString(),
+          storyboard: res.storyboard,
+        }
         setStoryboard(res.storyboard)
+        setVideoHistory((prev) => {
+          const next = [entry, ...prev.filter((x) => x.topic.toLowerCase() !== t.toLowerCase())].slice(0, 15)
+          saveVideoHistory(next)
+          return next
+        })
       }
     } catch (err) {
       setError(err.message)
@@ -342,21 +365,7 @@ export default function VisualStudio() {
               </label>
             </div>
 
-            {sourceMode === 'topic' ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-muted">Try:</span>
-                {QUICK_TOPICS.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTopic(t)}
-                    className="rounded-full border border-line bg-page px-3 py-1 text-xs font-semibold text-ink hover:border-brand hover:bg-brand-soft hover:text-brand"
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            ) : (
+            {sourceMode === 'document' && (
               <div className="mt-4 flex flex-wrap items-center gap-4 text-xs">
                 <div className="flex items-center gap-2 font-semibold">
                   <span>Pages / Segments (optional):</span>
@@ -480,7 +489,7 @@ export default function VisualStudio() {
               <input
                 value={videoTopic}
                 onChange={(e) => setVideoTopic(e.target.value)}
-                placeholder="e.g. Solve T(n) = 2T(n/2) + n using Master Theorem, or How Linked List works..."
+                placeholder="Type any topic, theorem, algorithm, or data structure..."
                 className="min-w-[16rem] flex-1 rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none focus:border-brand"
                 required
               />
@@ -491,26 +500,6 @@ export default function VisualStudio() {
               >
                 {generatingVideo ? 'Directing animated scenes...' : '🎬 Create Mini-Video'}
               </button>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-muted">Try:</span>
-              {[
-                'Solve T(n) = 2T(n/2) + n with Master Theorem',
-                'How Merge Sort works step by step',
-                'How a Linked List insertion works visually',
-                'How Stack (LIFO) works with Push and Pop',
-                'How Recursion Tree solves T(n) = 2T(n/2) + n',
-              ].map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setVideoTopic(preset)}
-                  className="rounded-full border border-line bg-page px-3 py-1 text-xs font-semibold text-ink hover:border-brand hover:bg-brand-soft hover:text-brand"
-                >
-                  {preset}
-                </button>
-              ))}
             </div>
           </form>
 
@@ -525,10 +514,62 @@ export default function VisualStudio() {
           ) : (
             !generatingVideo && (
               <div className="rounded-2xl border border-line bg-card p-10 text-center text-sm text-muted">
-                Enter any topic above (or pick a preset) and click{' '}
+                Enter any topic above and click{' '}
                 <strong className="text-ink">🎬 Create Mini-Video</strong> to watch a narrated step-by-step animated walkthrough.
               </div>
             )
+          )}
+
+          {videoHistory.length > 0 && (
+            <div className="rounded-2xl border border-line bg-card p-6">
+              <h3 className="text-base font-extrabold text-[#000047]">
+                🎬 Your Mini-Video History ({videoHistory.length})
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Replay any mini-video you generated before without using another AI request.
+              </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {videoHistory.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between rounded-xl border border-line bg-page p-4"
+                  >
+                    <div>
+                      <p className="font-bold text-sm text-[#000047]">{item.storyboard.title}</p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {item.storyboard.scenes?.length || 0} scenes ·{' '}
+                        {new Date(item.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStoryboard(item.storyboard)
+                          setVideoTopic(item.topic)
+                        }}
+                        className="flex-1 rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-dark"
+                      >
+                        ▶ Replay
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVideoHistory((prev) => {
+                            const next = prev.filter((x) => x.id !== item.id)
+                            saveVideoHistory(next)
+                            return next
+                          })
+                        }}
+                        className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-muted hover:text-red-700"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       )}

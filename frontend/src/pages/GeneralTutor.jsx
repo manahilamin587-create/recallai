@@ -20,13 +20,25 @@ const STYLES = [
   ['simple', 'Simple'],
 ]
 
-const STARTERS = [
-  'Explain the Master Theorem with a step-by-step solved example',
-  'Compare Merge Sort vs Quick Sort with a concrete array example',
-  'Explain Dynamic Programming vs Greedy algorithms simply',
-  'Explain Database Normalization (1NF, 2NF, 3NF) with a table example',
-  'Explain Deadlock in Operating Systems with a real-world analogy',
-]
+const TUTOR_HISTORY_KEY = 'recallai_tutor_history_v1'
+
+function loadTutorHistory() {
+  try {
+    const raw = localStorage.getItem(TUTOR_HISTORY_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function saveTutorHistory(items) {
+  try {
+    localStorage.setItem(TUTOR_HISTORY_KEY, JSON.stringify(items.slice(0, 12)))
+  } catch {
+    // Ignore storage quota issues
+  }
+}
 
 export default function GeneralTutor() {
   const [searchParams] = useSearchParams()
@@ -36,6 +48,7 @@ export default function GeneralTutor() {
   const [style, setStyle] = useState('example')
   const [language, setLanguage] = useState('english')
   const [messages, setMessages] = useState([])
+  const [history, setHistory] = useState(() => loadTutorHistory())
   const [question, setQuestion] = useState(
     initialTopic ? `Explain "${initialTopic}" clearly with concrete real-world examples.` : ''
   )
@@ -145,6 +158,19 @@ export default function GeneralTutor() {
           { role: 'assistant', text: result.answer, style: usedStyle, language: usedLang },
         ]
       })
+      setHistory((prev) => {
+        const entry = {
+          id: `${Date.now()}`,
+          question: text,
+          answer: result.answer,
+          style: usedStyle,
+          language: usedLang,
+          created_at: new Date().toISOString(),
+        }
+        const next = [entry, ...prev.filter((x) => x.question.toLowerCase() !== text.toLowerCase())].slice(0, 12)
+        saveTutorHistory(next)
+        return next
+      })
       setUsage((u) => ({ ...u, ai_used: result.ai_used, ai_limit: result.ai_limit }))
       if (autoReadRef.current && speechSynthSupported && result.answer) {
         setTimeout(() => handleSpeak(assistantIdx, result.answer, usedStyle, usedLang), 0)
@@ -251,6 +277,49 @@ export default function GeneralTutor() {
             </button>
           </div>
 
+          {history.length > 0 && (
+            <div className="rounded-2xl border border-line bg-card p-5">
+              <h2 className="font-bold text-[#000047]">Tutor history</h2>
+              <div className="mt-3 max-h-56 space-y-1.5 overflow-y-auto">
+                {history.map((h) => (
+                  <div key={h.id} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs hover:bg-page">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopSpeaking()
+                        setSpeakingIndex(null)
+                        setLanguage(h.language || 'english')
+                        setStyle(h.style || 'example')
+                        setMessages([
+                          { role: 'user', text: h.question },
+                          { role: 'assistant', text: h.answer, style: h.style, language: h.language },
+                        ])
+                      }}
+                      className="flex-1 truncate text-left font-medium text-ink"
+                      title={h.question}
+                    >
+                      {h.question}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHistory((prev) => {
+                          const next = prev.filter((x) => x.id !== h.id)
+                          saveTutorHistory(next)
+                          return next
+                        })
+                      }}
+                      className="px-1 text-muted hover:text-red-700"
+                      title="Remove from history"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {usage && usage.ai_limit && (
             <div className="rounded-2xl border border-line bg-card p-5">
               <div className="flex justify-between text-sm font-semibold">
@@ -289,26 +358,14 @@ export default function GeneralTutor() {
 
           <div className="flex-1 space-y-4 overflow-y-auto p-6">
             {messages.length === 0 && (
-              <div className="py-8 text-center">
+              <div className="py-12 text-center">
                 <div className="text-4xl">✨</div>
                 <p className="mt-3 text-base font-extrabold text-[#000047]">
                   Ask anything — understand with clear examples
                 </p>
                 <p className="mt-1 text-sm text-muted">
-                  Great for algorithms, proofs, data structures, and concepts beyond your uploaded PDFs.
+                  Type any concept, algorithm, theorem, or exam question below — or open a past topic from Tutor history on the left.
                 </p>
-                <div className="mt-6 flex flex-wrap justify-center gap-2">
-                  {STARTERS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => sendQuestion(s)}
-                      className="rounded-full border border-line bg-page px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:border-brand hover:bg-brand-soft hover:text-brand"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
 

@@ -29,13 +29,22 @@ def dashboard(user=Depends(get_current_user)):
         .execute()
         .data
     )
-    cards = (
-        supabase.table("flashcards")
-        .select("id,set_id,front,topic,difficult,review_count,last_reviewed_at")
-        .eq("user_id", uid)
-        .execute()
-        .data
-    )
+    try:
+        cards = (
+            supabase.table("flashcards")
+            .select("id,set_id,front,topic,difficult,review_count,last_reviewed_at,due_at")
+            .eq("user_id", uid)
+            .execute()
+            .data
+        )
+    except Exception:
+        cards = (
+            supabase.table("flashcards")
+            .select("id,set_id,front,topic,difficult,review_count,last_reviewed_at")
+            .eq("user_id", uid)
+            .execute()
+            .data
+        )
     summaries = supabase.table("summaries").select("created_at").eq("user_id", uid).execute().data
     messages = (
         supabase.table("messages")
@@ -79,8 +88,10 @@ def dashboard(user=Depends(get_current_user)):
     topic_stats.sort(key=lambda t: (t["percent"], -t["total"]))
     weak = [t for t in topic_stats if t["percent"] < 100][:5]
 
-    # Difficult flashcards
+    # Difficult & due flashcards
     difficult_cards = [c for c in cards if c["difficult"]]
+    now_iso = datetime.now(timezone.utc).isoformat()
+    due_today = sum(1 for c in cards if not c.get("due_at") or str(c.get("due_at")) <= now_iso)
     difficult_by_topic = defaultdict(int)
     for c in difficult_cards:
         difficult_by_topic[c["topic"]] += 1
@@ -131,6 +142,7 @@ def dashboard(user=Depends(get_current_user)):
         "flashcards": {
             "total": len(cards),
             "difficult": len(difficult_cards),
+            "due_today": due_today,
             "reviewed": sum(1 for c in cards if c["review_count"] > 0),
             "difficult_cards": [
                 {"id": c["id"], "front": c["front"], "topic": c["topic"], "set_id": c["set_id"]}
