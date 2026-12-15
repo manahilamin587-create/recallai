@@ -96,3 +96,9 @@
 - Separated **Ask From Sources** (`/chat`, strictly grounded with page/minute citations) from **General AI Tutor** (`/tutor`, general knowledge + examples)
 - Added **Animated Mini-Video Explainer** (`POST /api/diagrams/storyboard` + `MiniVideoPlayer`) with English/Roman Urdu voiceover and **Live Interactive Simulators** (Master Theorem Video Solver, Stack & Queue Live Working, Bubble Sort Visualizer), plus auto-generation when clicking Visualize / Mini-Video from Past Papers
 - Removed Vite DevTools floating badge (`Unauthorized`) in `vite.config.js`
+
+## Phase 3.1–3.3 (Extension): The Learning Loop — Spaced Repetition, Revision Planner + Calendar & Timed Mock Exams (done)
+- Replaced hardcoded `Try:` chips in Visual Studio and General AI Tutor with persistent saved history lists
+- Phase 3.1 (`008_spaced_repetition.sql`, `services/spaced.py`, `tests/test_spaced.py`): SM-2 spaced repetition (`Again / Hard / Good / Easy` with interval previews), cross-set "Due today" queue (`/api/flashcards/due`), and Dashboard due count
+- Phase 3.2 (`009_study_planner.sql`, `services/planner.py`, `routers/study_plans.py`, `Planner.jsx`): rule-based revision planner prioritizing weak topics & difficult flashcards (0 AI requests), interactive monthly Calendar View + Day-by-Day List, browser Notification reminders, `.ics` calendar export, and Dashboard "Today's revision tasks" widget
+- Phase 3.3 (`010_mock_exam.sql`, `routers/quizzes.py`, `Quizzes.jsx`, `QuizTake.jsx`): Timed Mock Exam mode (10/20/30 questions, live countdown timer, auto-submit at 00:00, time-used display, and per-topic performance breakdown)

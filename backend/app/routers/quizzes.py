@@ -33,14 +33,16 @@ Rules: "page" is the page number the question comes from, taken from the "Page N
 
 
 class QuizRequest(BaseModel):
-    num_questions: int = Field(default=5, ge=3, le=15)
+    num_questions: int = Field(default=5, ge=3, le=30)
     difficulty: str = "medium"
     page_from: Optional[int] = None
     page_to: Optional[int] = None
+    time_limit_minutes: Optional[int] = Field(default=None, ge=5, le=180)
 
 
 class AttemptRequest(BaseModel):
     answers: dict[str, str] = Field(default_factory=dict)
+    duration_seconds: Optional[int] = Field(default=None, ge=0)
 
 
 def parse_json(raw: str):
@@ -190,22 +192,19 @@ def create_quiz(doc_id: str, body: QuizRequest, user=Depends(get_current_user)):
         )
 
     title = str(data.get("title") or f"{document['title']} quiz").strip()[:100]
-    quiz = (
-        supabase.table("quizzes")
-        .insert(
-            {
-                "user_id": user["id"],
-                "document_id": doc_id,
-                "title": title,
-                "difficulty": difficulty,
-                "num_questions": len(questions),
-                "page_from": page_from,
-                "page_to": last_page,
-            }
-        )
-        .execute()
-        .data[0]
-    )
+    quiz_payload = {
+        "user_id": user["id"],
+        "document_id": doc_id,
+        "title": title,
+        "difficulty": difficulty,
+        "num_questions": len(questions),
+        "page_from": page_from,
+        "page_to": last_page,
+    }
+    if body.time_limit_minutes is not None:
+        quiz_payload["time_limit_minutes"] = body.time_limit_minutes
+
+    quiz = supabase.table("quizzes").insert(quiz_payload).execute().data[0]
     rows = [
         {**q, "quiz_id": quiz["id"], "user_id": user["id"], "position": i}
         for i, q in enumerate(questions, start=1)
@@ -221,6 +220,7 @@ def create_quiz(doc_id: str, body: QuizRequest, user=Depends(get_current_user)):
         "id": quiz["id"],
         "title": title,
         "num_questions": len(questions),
+        "time_limit_minutes": quiz.get("time_limit_minutes"),
         "ai_used": used["ai_used"] + 1,
         "ai_limit": used["ai_limit"],
     }
@@ -228,14 +228,24 @@ def create_quiz(doc_id: str, body: QuizRequest, user=Depends(get_current_user)):
 
 @router.get("/quizzes")
 def list_quizzes(user=Depends(get_current_user)):
-    quizzes = (
-        supabase.table("quizzes")
-        .select("id,title,difficulty,num_questions,document_id,created_at")
-        .eq("user_id", user["id"])
-        .order("created_at", desc=True)
-        .execute()
-        .data
-    )
+    try:
+        quizzes = (
+            supabase.table("quizzes")
+            .select("id,title,difficulty,num_questions,time_limit_minutes,document_id,created_at")
+            .eq("user_id", user["id"])
+            .order("created_at", desc=True)
+            .execute()
+            .data
+        )
+    except Exception:
+        quizzes = (
+            supabase.table("quizzes")
+            .select("id,title,difficulty,num_questions,document_id,created_at")
+            .eq("user_id", user["id"])
+            .order("created_at", desc=True)
+            .execute()
+            .data
+        )
     titles = {
         d["id"]: d["title"]
         for d in supabase.table("documents").select("id,title").eq("user_id", user["id"]).execute().data
@@ -325,20 +335,33 @@ def submit_attempt(quiz_id: str, body: AttemptRequest, user=Depends(get_current_
                 "topic": q["topic"],
             }
         )
-    row = (
-        supabase.table("quiz_attempts")
-        .insert(
-            {
-                "quiz_id": quiz_id,
-                "user_id": user["id"],
-                "score": score,
-                "total": len(questions),
-                "answers": results,
-            }
-        )
-        .execute()
-        .data[0]
+    attempt_payload = {
+        "quiz_id": quiz_id,
+        "user_id": user["id"],
+        "score": score,
+        "total": len(questions),
+        "answers": results,
+    }
+    if body.duration_seconds is not None:
+        attempt_payload["duration_seconds"] = body.duration_seconds
+
+    row = supabase.table("quiz_attempts").insert(attempt_payload).execute().data[0]
+
+    topic_map = {}
+    for r in results:
+        t = r.get("topic") or "General"
+        entry = topic_map.setdefault(t, {"topic": t, "correct": 0, "total": 0})
+        entry["total"] += 1
+        if r["correct"]:
+            entry["correct"] += 1
+    topic_breakdown = sorted(
+        [
+            {**v, "percent": round(100 * v["correct"] / v["total"]) if v["total"] else 0}
+            for v in topic_map.values()
+        ],
+        key=lambda x: (x["percent"], -x["total"]),
     )
+
     doc_rows = (
         supabase.table("documents")
         .select("source_type,source_url")
@@ -353,6 +376,9 @@ def submit_attempt(quiz_id: str, body: AttemptRequest, user=Depends(get_current_
         "id": row["id"],
         "score": score,
         "total": len(questions),
+        "duration_seconds": body.duration_seconds,
+        "time_limit_minutes": quiz.get("time_limit_minutes"),
+        "topic_breakdown": topic_breakdown,
         "document_id": quiz["document_id"],
         "source_type": (doc_rows[0].get("source_type") or "pdf") if doc_rows else "pdf",
         "source_url": doc_rows[0].get("source_url") if doc_rows else None,

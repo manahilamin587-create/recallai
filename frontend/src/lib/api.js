@@ -127,7 +127,11 @@ export const api = {
   listQuizzes: () => request('/api/quizzes'),
   createQuiz: (docId, payload) => request(`/api/documents/${docId}/quizzes`, json('POST', payload)),
   getQuiz: (id) => request(`/api/quizzes/${id}`),
-  submitQuiz: (id, answers) => request(`/api/quizzes/${id}/attempts`, json('POST', { answers })),
+  submitQuiz: (id, answers, durationSeconds = null) =>
+    request(
+      `/api/quizzes/${id}/attempts`,
+      json('POST', { answers, duration_seconds: durationSeconds })
+    ),
   deleteQuiz: (id) => request(`/api/quizzes/${id}`, { method: 'DELETE' }),
   listFlashcardSets: () => request('/api/flashcard-sets'),
   createFlashcards: (docId, payload) => request(`/api/documents/${docId}/flashcards`, json('POST', payload)),
