@@ -67,3 +67,8 @@
 - New backend endpoint `POST /api/youtube` extracts video IDs, fetches captions via `youtube-transcript-api`, groups them into one-minute `[mm:ss - mm:ss]` segments, enforces plan limits and duplicate checks, and indexes them like PDFs
 - Deleting a YouTube document skips Supabase Storage removal
 - Frontend Library adds a YouTube link input, `▶️` video cards with minute counts, DocumentView shows one-minute segments and an "Open on YouTube" link, and Chat/Quizzes/Flashcards display `min. N` citations with "Watch at this time" timestamp links in Chat
+
+## Phase 2.1 (Extension): Urdu and Roman Urdu explanation styles (done)
+- Added `urdu` (Urdu script with English technical terms) and `roman_urdu` styles to `STYLES` in `chat.py` (automatically shared by Chat, Summaries, and Flashcards)
+- Added Urdu and Roman Urdu options to style dropdowns in Ask AI, Summaries, and Flashcards
+- Added `dir="auto"` to answer, summary, and flashcard containers plus RTL-aware list indentation in `index.css`

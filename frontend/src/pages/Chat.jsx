@@ -9,6 +9,8 @@ const STYLES = [
   ['detailed', 'Detailed'],
   ['example', 'Example-based'],
   ['exam', 'Exam-oriented'],
+  ['urdu', 'Urdu'],
+  ['roman_urdu', 'Roman Urdu'],
 ]
 
 function pageText(source) {
@@ -260,7 +262,7 @@ export default function Chat() {
             {messages.map((m, i) =>
               m.role === 'user' ? (
                 <div key={i} className="flex justify-end">
-                  <div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-3 text-sm text-white">
+                  <div dir="auto" className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-3 text-sm text-white">
                     {m.text}
                   </div>
                 </div>
@@ -271,7 +273,7 @@ export default function Chat() {
                       m.found ? 'bg-brand-soft' : 'bg-amber-50 text-amber-900'
                     }`}
                   >
-                    <p className="whitespace-pre-wrap leading-relaxed">{renderText(m.text)}</p>
+                    <p dir="auto" className="whitespace-pre-wrap leading-relaxed">{renderText(m.text)}</p>
                     {m.sources?.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-2">
                         {m.sources.map((s, j) => {
@@ -317,6 +319,7 @@ export default function Chat() {
 
           <form onSubmit={send} className="flex gap-3 border-t border-line p-4">
             <input
+              dir="auto"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={selected.length === 0 ? 'Tick at least one document first' : 'Ask a question...'}

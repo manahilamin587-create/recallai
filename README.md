@@ -36,4 +36,5 @@ Create `frontend/.env` and `backend/.env` from `.env.example` (never commit them
 - [x] Phase 2: grounded Q&A with page references, summaries
 - [x] Phase 3: quizzes, flashcards, dashboard
 - [x] Extension Phase 1: YouTube lecture summarizer with timestamp citations
+- [x] Extension Phase 2.1: Urdu and Roman Urdu explanation styles with RTL support
 - [ ] Phase 4: plan limits, testing, deployment

@@ -17,11 +17,11 @@ function CardRow({ card, onSave, onDelete }) {
       <div className="grid gap-3 md:grid-cols-2">
         <label className="text-xs font-semibold text-muted">
           Front
-          <textarea value={front} onChange={(e) => setFront(e.target.value)} rows={3} className={`mt-1 ${inputClass}`} />
+          <textarea dir="auto" value={front} onChange={(e) => setFront(e.target.value)} rows={3} className={`mt-1 ${inputClass}`} />
         </label>
         <label className="text-xs font-semibold text-muted">
           Back
-          <textarea value={back} onChange={(e) => setBack(e.target.value)} rows={3} className={`mt-1 ${inputClass}`} />
+          <textarea dir="auto" value={back} onChange={(e) => setBack(e.target.value)} rows={3} className={`mt-1 ${inputClass}`} />
         </label>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -195,7 +195,7 @@ export default function FlashcardSet() {
                       {flipped ? 'Answer' : 'Question'} · {card.topic}
                       {card.difficult && ' · ⚠ difficult'}
                     </span>
-                    <span className="mt-4 whitespace-pre-wrap text-xl font-bold leading-relaxed">
+                    <span dir="auto" className="mt-4 whitespace-pre-wrap text-xl font-bold leading-relaxed">
                       {flipped ? card.back : card.front}
                     </span>
                     <span className="mt-6 text-xs text-muted">

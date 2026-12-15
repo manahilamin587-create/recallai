@@ -16,6 +16,8 @@ const STYLES = [
   ['detailed', 'Detailed'],
   ['example', 'Example-based'],
   ['exam', 'Exam-oriented'],
+  ['urdu', 'Urdu'],
+  ['roman_urdu', 'Roman Urdu'],
 ]
 const labelOf = (list, value) => list.find(([v]) => v === value)?.[1] || value
 
@@ -236,7 +238,7 @@ export default function DocumentView() {
                         Choose a shorter range to cover the rest.
                       </p>
                     )}
-                    <div className="md mt-3 text-sm">
+                    <div dir="auto" className="md mt-3 text-sm">
                       <ReactMarkdown>{s.content}</ReactMarkdown>
                     </div>
                   </div>

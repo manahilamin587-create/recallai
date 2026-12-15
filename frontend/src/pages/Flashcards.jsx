@@ -106,6 +106,8 @@ export default function Flashcards() {
                   <option value="detailed">Detailed</option>
                   <option value="example">Example-based</option>
                   <option value="exam">Exam-oriented</option>
+                  <option value="urdu">Urdu</option>
+                  <option value="roman_urdu">Roman Urdu</option>
                 </select>
               </label>
               <div className="text-sm font-semibold">

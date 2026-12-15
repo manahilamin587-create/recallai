@@ -20,6 +20,8 @@ STYLES = {
     "detailed": "Give a detailed, thorough explanation.",
     "example": "Explain mainly through concrete examples.",
     "exam": "Answer in an exam-oriented way: key points first, then the definitions worth remembering.",
+    "urdu": "Write the answer in Urdu using Urdu script. Keep technical terms in English where it helps understanding. Keep citations exactly as instructed.",
+    "roman_urdu": "Write the answer in Roman Urdu (Urdu written in English letters). Keep technical terms in English. Keep citations exactly as instructed.",
 }
 
 SYSTEM_TEMPLATE = """You are RecallAI, a study assistant.
