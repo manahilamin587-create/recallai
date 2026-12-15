@@ -16,6 +16,7 @@ export default function Flashcards() {
   const [docId, setDocId] = useState('')
   const [count, setCount] = useState(10)
   const [style, setStyle] = useState('beginner')
+  const [language, setLanguage] = useState('english')
   const [pageFrom, setPageFrom] = useState('')
   const [pageTo, setPageTo] = useState('')
   const [generating, setGenerating] = useState(false)
@@ -50,6 +51,7 @@ export default function Flashcards() {
       const created = await api.createFlashcards(docId, {
         num_cards: Number(count),
         style,
+        language,
         page_from: pageFrom ? Number(pageFrom) : null,
         page_to: pageTo ? Number(pageTo) : null,
       })
@@ -85,7 +87,7 @@ export default function Flashcards() {
           </p>
         ) : (
           <>
-            <div className="mt-4 grid gap-4 md:grid-cols-5">
+            <div className="mt-4 grid gap-4 md:grid-cols-6">
               <label className="text-sm font-semibold md:col-span-2">
                 Document
                 <select value={docId} onChange={(e) => setDocId(e.target.value)} className={`mt-1 ${selectClass}`}>
@@ -99,10 +101,17 @@ export default function Flashcards() {
                 </select>
               </label>
               <label className="text-sm font-semibold">
+                Language
+                <select value={language} onChange={(e) => setLanguage(e.target.value)} className={`mt-1 ${selectClass}`}>
+                  <option value="english">English</option>
+                  <option value="roman_urdu">Roman Urdu</option>
+                </select>
+              </label>
+              <label className="text-sm font-semibold">
                 Style
                 <select value={style} onChange={(e) => setStyle(e.target.value)} className={`mt-1 ${selectClass}`}>
                   <option value="beginner">Beginner-friendly</option>
-                  <option value="simple">Simple English</option>
+                  <option value="simple">Simple</option>
                   <option value="detailed">Detailed</option>
                   <option value="example">Example-based</option>
                   <option value="exam">Exam-oriented</option>

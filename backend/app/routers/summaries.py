@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth import get_current_user
-from app.routers.chat import STYLES, ai_usage
+from app.routers.chat import ai_usage, build_style_instruction
 from app.routers.documents import get_plan, own_document
 from app.services.ai import AIUnavailable, generate_answer
 from app.supabase_client import supabase
@@ -31,6 +31,7 @@ Format the answer in Markdown."""
 class SummaryRequest(BaseModel):
     kind: Literal["summary", "key_points", "notes", "definitions"] = "summary"
     style: str = "beginner"
+    language: Optional[str] = None
     page_from: Optional[int] = None
     page_to: Optional[int] = None
 
@@ -86,13 +87,19 @@ def create_summary(doc_id: str, body: SummaryRequest, user=Depends(get_current_u
         if is_video
         else "Cite pages like [p. 12] after the statements they support."
     )
+    style_instruction, is_roman_urdu = build_style_instruction(body.style, body.language)
     system = SYSTEM_TEMPLATE.format(
         cite_rule=cite_rule,
         kind=KINDS[body.kind],
-        style=STYLES.get(body.style, STYLES["beginner"]),
+        style=style_instruction,
+    )
+    prompt_suffix = (
+        "\n\nReminder: Write the full output in Roman Urdu (Urdu using English letters, keeping technical terms in English)."
+        if is_roman_urdu
+        else ""
     )
     try:
-        content = generate_answer(system, "Text:\n\n" + "\n\n".join(parts))
+        content = generate_answer(system, "Text:\n\n" + "\n\n".join(parts) + prompt_suffix)
     except HTTPException:
         raise
     except AIUnavailable as error:
@@ -112,7 +119,7 @@ def create_summary(doc_id: str, body: SummaryRequest, user=Depends(get_current_u
                 "user_id": user["id"],
                 "document_id": doc_id,
                 "kind": body.kind,
-                "style": body.style,
+                "style": "roman_urdu" if is_roman_urdu else body.style,
                 "page_from": page_from,
                 "page_to": last_page if truncated else page_to,
                 "content": content,

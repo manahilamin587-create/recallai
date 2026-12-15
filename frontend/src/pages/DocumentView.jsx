@@ -12,11 +12,16 @@ const KINDS = [
 ]
 const STYLES = [
   ['beginner', 'Beginner-friendly'],
-  ['simple', 'Simple English'],
+  ['simple', 'Simple'],
   ['detailed', 'Detailed'],
   ['example', 'Example-based'],
   ['exam', 'Exam-oriented'],
 ]
+const LANGUAGES = [
+  ['english', 'English'],
+  ['roman_urdu', 'Roman Urdu'],
+]
+const ALL_STYLE_LABELS = [...STYLES, ['roman_urdu', 'Roman Urdu'], ['urdu', 'Roman Urdu']]
 const labelOf = (list, value) => list.find(([v]) => v === value)?.[1] || value
 
 const selectClass =
@@ -34,6 +39,7 @@ export default function DocumentView() {
   const [summaries, setSummaries] = useState([])
   const [kind, setKind] = useState('summary')
   const [style, setStyle] = useState('beginner')
+  const [language, setLanguage] = useState('english')
   const [pageFrom, setPageFrom] = useState('')
   const [pageTo, setPageTo] = useState('')
   const [generating, setGenerating] = useState(false)
@@ -59,6 +65,7 @@ export default function DocumentView() {
       const created = await api.createSummary(id, {
         kind,
         style,
+        language,
         page_from: pageFrom ? Number(pageFrom) : null,
         page_to: pageTo ? Number(pageTo) : null,
       })
@@ -170,11 +177,17 @@ export default function DocumentView() {
             <>
               <form onSubmit={generate} className="mt-6 rounded-2xl border border-line bg-card p-6">
                 <h2 className="font-bold">Create study material</h2>
-                <div className="mt-4 grid gap-4 md:grid-cols-4">
+                <div className="mt-4 grid gap-4 md:grid-cols-5">
                   <label className="text-sm font-semibold">
                     Type
                     <select value={kind} onChange={(e) => setKind(e.target.value)} className={`mt-1 ${selectClass}`}>
                       {KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-semibold">
+                    Language
+                    <select value={language} onChange={(e) => setLanguage(e.target.value)} className={`mt-1 ${selectClass}`}>
+                      {LANGUAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                   </label>
                   <label className="text-sm font-semibold">
@@ -220,7 +233,7 @@ export default function DocumentView() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                         <span className="rounded-full bg-brand-soft px-3 py-1 text-brand">{labelOf(KINDS, s.kind)}</span>
-                        <span className="rounded-full bg-page px-3 py-1 text-muted">{labelOf(STYLES, s.style)}</span>
+                        <span className="rounded-full bg-page px-3 py-1 text-muted">{labelOf(ALL_STYLE_LABELS, s.style)}</span>
                         <span className="rounded-full bg-page px-3 py-1 text-muted">
                           {isVideo ? `min. ${s.page_from}–${s.page_to}` : `pp. ${s.page_from}–${s.page_to}`}
                         </span>
@@ -236,7 +249,7 @@ export default function DocumentView() {
                         Choose a shorter range to cover the rest.
                       </p>
                     )}
-                    <div className="md mt-3 text-sm">
+                    <div dir="auto" className="md mt-3 text-sm">
                       <ReactMarkdown>{s.content}</ReactMarkdown>
                     </div>
                   </div>

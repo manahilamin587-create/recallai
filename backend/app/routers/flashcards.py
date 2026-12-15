@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import get_current_user
-from app.routers.chat import STYLES, ai_usage
+from app.routers.chat import ai_usage, build_style_instruction
 from app.routers.documents import get_plan, own_document
 from app.routers.quizzes import parse_json
 from app.services.ai import AIUnavailable, generate_json
@@ -28,6 +28,7 @@ Rules: "page" is the page number the card comes from, taken from the "Page N:" l
 class FlashcardRequest(BaseModel):
     num_cards: int = Field(default=10, ge=3, le=25)
     style: str = "beginner"
+    language: Optional[str] = None
     page_from: Optional[int] = None
     page_to: Optional[int] = None
 
@@ -112,11 +113,17 @@ def create_flashcards(doc_id: str, body: FlashcardRequest, user=Depends(get_curr
     if not parts:
         raise HTTPException(status_code=400, detail="No text found in that page range.")
 
+    style_instruction, is_roman_urdu = build_style_instruction(body.style, body.language)
     system = CARD_SYSTEM.replace("__COUNT__", str(body.num_cards)).replace(
-        "__STYLE__", STYLES.get(body.style, STYLES["beginner"])
+        "__STYLE__", style_instruction
+    )
+    prompt_suffix = (
+        "\n\nReminder: Write card fronts and backs in Roman Urdu (Urdu using English letters, keeping technical terms in English)."
+        if is_roman_urdu
+        else ""
     )
     try:
-        data = parse_json(generate_json(system, "Text:\n\n" + "\n\n".join(parts)))
+        data = parse_json(generate_json(system, "Text:\n\n" + "\n\n".join(parts) + prompt_suffix))
         if isinstance(data, list):
             data = {"cards": data}
         raw_cards = data.get("cards") if isinstance(data, dict) else None
