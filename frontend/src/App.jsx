@@ -12,6 +12,7 @@ import QuizTake from './pages/QuizTake.jsx'
 import Flashcards from './pages/Flashcards.jsx'
 import FlashcardSet from './pages/FlashcardSet.jsx'
 import Papers from './pages/Papers.jsx'
+import Planner from './pages/Planner.jsx'
 import VisualStudio from './pages/VisualStudio.jsx'
 import Plans from './pages/Plans.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/flashcards" element={<ProtectedRoute><Flashcards /></ProtectedRoute>} />
         <Route path="/flashcards/:id" element={<ProtectedRoute><FlashcardSet /></ProtectedRoute>} />
         <Route path="/papers" element={<ProtectedRoute><Papers /></ProtectedRoute>} />
+        <Route path="/planner" element={<ProtectedRoute><Planner /></ProtectedRoute>} />
         <Route path="/visuals" element={<ProtectedRoute><VisualStudio /></ProtectedRoute>} />
         <Route path="/plans" element={<ProtectedRoute><Plans /></ProtectedRoute>} />
       </Routes>

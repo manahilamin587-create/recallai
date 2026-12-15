@@ -127,7 +127,11 @@ export const api = {
   listQuizzes: () => request('/api/quizzes'),
   createQuiz: (docId, payload) => request(`/api/documents/${docId}/quizzes`, json('POST', payload)),
   getQuiz: (id) => request(`/api/quizzes/${id}`),
-  submitQuiz: (id, answers) => request(`/api/quizzes/${id}/attempts`, json('POST', { answers })),
+  submitQuiz: (id, answers, durationSeconds = null) =>
+    request(
+      `/api/quizzes/${id}/attempts`,
+      json('POST', { answers, duration_seconds: durationSeconds })
+    ),
   deleteQuiz: (id) => request(`/api/quizzes/${id}`, { method: 'DELETE' }),
   listFlashcardSets: () => request('/api/flashcard-sets'),
   createFlashcards: (docId, payload) => request(`/api/documents/${docId}/flashcards`, json('POST', payload)),
@@ -135,8 +139,15 @@ export const api = {
   deleteFlashcardSet: (id) => request(`/api/flashcard-sets/${id}`, { method: 'DELETE' }),
   addFlashcard: (setId, payload) => request(`/api/flashcard-sets/${setId}/cards`, json('POST', payload)),
   updateFlashcard: (id, payload) => request(`/api/flashcards/${id}`, json('PATCH', payload)),
+  reviewFlashcard: (id, rating) => request(`/api/flashcards/${id}/review`, json('POST', { rating })),
+  dueFlashcards: () => request('/api/flashcards/due'),
   deleteFlashcard: (id) => request(`/api/flashcards/${id}`, { method: 'DELETE' }),
   dashboard: () => request('/api/dashboard'),
+  listStudyPlans: () => request('/api/study-plans'),
+  createStudyPlan: (payload) => request('/api/study-plans', json('POST', payload)),
+  getStudyPlan: (id) => request(`/api/study-plans/${id}`),
+  updateStudyTask: (id, done) => request(`/api/study-tasks/${id}`, json('PATCH', { done })),
+  deleteStudyPlan: (id) => request(`/api/study-plans/${id}`, { method: 'DELETE' }),
   listPlans: () => request('/api/plans'),
   changePlan: (plan) => request('/api/plan', json('POST', { plan })),
 }

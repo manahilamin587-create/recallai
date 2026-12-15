@@ -565,7 +565,7 @@ export function speechErrorMessage(errorCode) {
 }
 
 export const VOICE_COMMANDS_HINT =
-  'dashboard, library, ask sources, general ai, past papers, visuals, quizzes, flashcards, plans, "start typing", "send", "stop voice"'
+  'dashboard, library, ask sources, general ai, past papers, planner, calendar, visuals, quizzes, flashcards, plans, "start typing", "send", "stop voice"'
 
 export function matchNavCommand(rawTranscript) {
   const text = String(rawTranscript || '')
@@ -584,6 +584,7 @@ export function matchNavCommand(rawTranscript) {
     { match: /\b(quizzes|quiz)\b/, path: '/quizzes', label: 'Quizzes' },
     { match: /\b(flashcards|flashcard|cards)\b/, path: '/flashcards', label: 'Flashcards' },
     { match: /\b(past\s*papers?|papers?)\b/, path: '/papers', label: 'Past Papers' },
+    { match: /\b(planner|calendar|schedule|revision|reminders?)\b/, path: '/planner', label: 'Revision Planner' },
     { match: /\b(visuals?|visual\s*studio|diagrams?|mind\s*maps?|simulators?|videos?)\b/, path: '/visuals', label: 'Visual Studio' },
     { match: /\b(plans|plan|pricing)\b/, path: '/plans', label: 'Plans' },
   ]

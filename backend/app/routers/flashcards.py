@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -9,6 +9,7 @@ from app.routers.chat import ai_usage, build_style_instruction
 from app.routers.documents import get_plan, own_document
 from app.routers.quizzes import parse_json
 from app.services.ai import AIUnavailable, generate_json
+from app.services.spaced import next_review
 from app.supabase_client import supabase
 
 router = APIRouter(prefix="/api", tags=["flashcards"])
@@ -45,6 +46,10 @@ class CardUpdate(BaseModel):
     topic: Optional[str] = Field(default=None, max_length=80)
     difficult: Optional[bool] = None
     reviewed: Optional[bool] = None
+
+
+class CardReview(BaseModel):
+    rating: Literal["again", "hard", "good", "easy"]
 
 
 def own_set(set_id: str, user_id: str) -> dict:
@@ -275,6 +280,75 @@ def add_card(set_id: str, body: NewCard, user=Depends(get_current_user)):
         .data[0]
     )
     return row
+
+
+@router.get("/flashcards/due")
+def get_due_cards(user=Depends(get_current_user)):
+    now_iso = datetime.now(timezone.utc).isoformat()
+    try:
+        rows = (
+            supabase.table("flashcards")
+            .select("*")
+            .eq("user_id", user["id"])
+            .lte("due_at", now_iso)
+            .order("due_at")
+            .limit(50)
+            .execute()
+            .data
+        )
+    except Exception:
+        rows = (
+            supabase.table("flashcards")
+            .select("*")
+            .eq("user_id", user["id"])
+            .order("created_at")
+            .limit(50)
+            .execute()
+            .data
+        )
+    sets = {
+        s["id"]: s
+        for s in supabase.table("flashcard_sets")
+        .select("id,title,document_id")
+        .eq("user_id", user["id"])
+        .execute()
+        .data
+    }
+    for c in rows:
+        parent = sets.get(c["set_id"], {})
+        c["set_title"] = parent.get("title", "Flashcard set")
+        c["document_id"] = parent.get("document_id")
+    return {"count": len(rows), "cards": rows}
+
+
+@router.post("/flashcards/{card_id}/review")
+def review_card(card_id: str, body: CardReview, user=Depends(get_current_user)):
+    card = own_card(card_id, user["id"])
+    now_dt = datetime.now(timezone.utc)
+    schedule = next_review(
+        ease=card.get("ease", 2.5),
+        interval_days=card.get("interval_days", 0.0),
+        repetitions=card.get("repetitions", 0),
+        rating=body.rating,
+        now=now_dt,
+    )
+    now_iso = now_dt.isoformat()
+    changes = {
+        **schedule,
+        "review_count": (card.get("review_count") or 0) + 1,
+        "last_reviewed_at": now_iso,
+        "difficult": body.rating in ("again", "hard"),
+        "updated_at": now_iso,
+    }
+    updated = (
+        supabase.table("flashcards")
+        .update(changes)
+        .eq("id", card_id)
+        .eq("user_id", user["id"])
+        .execute()
+        .data[0]
+    )
+    return updated
 
 
 @router.patch("/flashcards/{card_id}")
