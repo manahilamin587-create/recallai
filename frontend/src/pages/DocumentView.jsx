@@ -40,6 +40,7 @@ export default function DocumentView() {
   const [kind, setKind] = useState('summary')
   const [style, setStyle] = useState('beginner')
   const [language, setLanguage] = useState('english')
+  const [generalAi, setGeneralAi] = useState(false)
   const [pageFrom, setPageFrom] = useState('')
   const [pageTo, setPageTo] = useState('')
   const [generating, setGenerating] = useState(false)
@@ -66,6 +67,7 @@ export default function DocumentView() {
         kind,
         style,
         language,
+        general_ai: generalAi,
         page_from: pageFrom ? Number(pageFrom) : null,
         page_to: pageTo ? Number(pageTo) : null,
       })
@@ -119,7 +121,7 @@ export default function DocumentView() {
             )}
           </div>
 
-          <div className="mt-6 flex gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             <button onClick={() => setTab('pages')} className={tabClass('pages')}>
               {isVideo ? 'Segments' : 'Pages'}
             </button>
@@ -131,6 +133,12 @@ export default function DocumentView() {
               className="rounded-xl border border-line bg-card px-5 py-2 text-sm font-semibold hover:bg-brand-soft"
             >
               Ask AI
+            </Link>
+            <Link
+              to={`/chat?doc=${id}&general=1`}
+              className="rounded-xl border border-brand bg-brand-soft px-5 py-2 text-sm font-semibold text-brand hover:bg-brand hover:text-white"
+            >
+              ✨ Ask General AI + Examples
             </Link>
           </div>
 
@@ -215,7 +223,15 @@ export default function DocumentView() {
                     </button>
                   </div>
                 </div>
-                <p className="mt-3 text-xs text-muted">
+                <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
+                  <input
+                    type="checkbox"
+                    checked={generalAi}
+                    onChange={(e) => setGeneralAi(e.target.checked)}
+                  />
+                  <span>✨ Enrich with General AI explanations &amp; real-world examples (great for short lectures)</span>
+                </label>
+                <p className="mt-2 text-xs text-muted">
                   Leave the pages empty to use the whole document. Shorter ranges give more focused notes.
                   Each generation counts as one AI request.
                 </p>

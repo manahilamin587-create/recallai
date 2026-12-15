@@ -65,8 +65,10 @@ export default function Papers() {
   const [generatingNotes, setGeneratingNotes] = useState(false)
 
   // Practice set state
-  const [practiceCount, setPracticeCount] = useState(8)
+  const [practiceCount, setPracticeCount] = useState(6)
+  const [practiceLang, setPracticeLang] = useState('english')
   const [generatingPractice, setGeneratingPractice] = useState(false)
+  const [openSolutions, setOpenSolutions] = useState({})
 
   // General AI Tutor state
   const [tutorTopic, setTutorTopic] = useState('')
@@ -286,18 +288,68 @@ export default function Papers() {
     setAskingTutor(false)
   }
 
-  async function handleGeneratePractice() {
+  async function handleGeneratePractice(mode = 'exam_style') {
     if (!analysis || generatingPractice) return
     setError('')
     setGeneratingPractice(true)
     try {
-      const created = await api.generatePaperPractice(analysis.id, Number(practiceCount))
-      navigate(`/quizzes/${created.id}`)
-      return
+      const res = await api.generatePaperPractice(analysis.id, {
+        count: Number(practiceCount),
+        mode,
+        language: practiceLang,
+      })
+      if (res.mode === 'interactive_quiz' && res.id) {
+        navigate(`/quizzes/${res.id}`)
+        return
+      }
+      if (res.practice_paper) {
+        setAnalysis((prev) =>
+          prev
+            ? {
+                ...prev,
+                content: {
+                  ...prev.content,
+                  practice_paper: res.practice_paper,
+                },
+              }
+            : prev
+        )
+        setOpenSolutions({})
+        setActiveTab('practice')
+      }
     } catch (err) {
       setError(err.message)
     }
     setGeneratingPractice(false)
+  }
+
+  function downloadPracticeMarkdown() {
+    const paper = analysis?.content?.practice_paper
+    if (!paper?.questions?.length) return
+    const lines = [
+      `# ${paper.title}`,
+      `Total Marks: ${paper.total_marks}`,
+      '',
+      ...paper.questions.flatMap((q) => [
+        `## ${q.number} — ${q.topic} (${q.marks} marks · ${q.type} · ${q.difficulty})`,
+        '',
+        q.question,
+        '',
+        '### Model Solution',
+        q.model_solution || '—',
+        '',
+        ...(q.key_points?.length
+          ? ['**Key points for full marks:**', ...q.key_points.map((k) => `- ${k}`), '']
+          : []),
+      ]),
+    ]
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'practice-exam-paper.md'
+    a.click()
+    URL.revokeObjectURL(url)
   }
 
   function handleSpeak(key, text, lang = 'english', style = '') {
@@ -569,6 +621,9 @@ export default function Papers() {
             <button onClick={() => setActiveTab('weightage')} className={tabClass('weightage')}>
               📊 Weightage &amp; Priority ({topics.length} topics)
             </button>
+            <button onClick={() => setActiveTab('practice')} className={tabClass('practice')}>
+              📝 Exam-Style Practice {content?.practice_paper ? '✓' : ''}
+            </button>
             <button onClick={() => setActiveTab('notes')} className={tabClass('notes')}>
               📘 Priority Study Notes {content?.priority_notes ? '✓' : ''}
             </button>
@@ -725,33 +780,56 @@ export default function Papers() {
 
                 <div className="flex flex-col justify-between rounded-2xl border border-line bg-card p-6">
                   <div>
-                    <h3 className="font-bold">Generate Original Practice Quiz</h3>
+                    <h3 className="font-bold">Generate Exam-Style Practice Questions</h3>
                     <p className="mt-1 text-sm text-muted">
-                      Creates brand-new practice questions matching your past papers&apos; topic weightage and difficulty (not word-for-word copies), saved directly to Quizzes.
+                      Matches your past paper&apos;s real exam format (subjective, analytical, derivations, proofs, numericals — NOT forced MCQs!) with marks &amp; step-by-step model solutions.
                     </p>
-                    <label className="mt-4 block text-sm font-semibold">
-                      Number of questions
-                      <select
-                        value={practiceCount}
-                        onChange={(e) => setPracticeCount(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand"
-                      >
-                        {[5, 8, 12, 15].map((n) => (
-                          <option key={n} value={n}>
-                            {n} questions
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                      <label className="block text-xs font-semibold">
+                        Questions
+                        <select
+                          value={practiceCount}
+                          onChange={(e) => setPracticeCount(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand"
+                        >
+                          {[4, 6, 8, 10].map((n) => (
+                            <option key={n} value={n}>
+                              {n} questions
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block text-xs font-semibold">
+                        Solution Language
+                        <select
+                          value={practiceLang}
+                          onChange={(e) => setPracticeLang(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand"
+                        >
+                          <option value="english">English</option>
+                          <option value="roman_urdu">Roman Urdu</option>
+                        </select>
+                      </label>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleGeneratePractice}
-                    disabled={generatingPractice}
-                    className="mt-5 w-full rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
-                  >
-                    {generatingPractice ? 'Building original practice set...' : 'Generate practice set'}
-                  </button>
+                  <div className="mt-5 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => handleGeneratePractice('exam_style')}
+                      disabled={generatingPractice}
+                      className="w-full rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                    >
+                      {generatingPractice ? 'Writing exam-style practice paper...' : 'Generate Exam-Style Practice Paper'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleGeneratePractice('interactive_quiz')}
+                      disabled={generatingPractice}
+                      className="w-full rounded-xl border border-line bg-page px-4 py-2 text-xs font-semibold text-muted hover:bg-brand-soft hover:text-brand disabled:opacity-50"
+                    >
+                      Or create an interactive MCQ / T-F quiz instead
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -795,6 +873,178 @@ export default function Papers() {
                   </table>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* TAB 1B: Exam-Style Practice Paper */}
+          {activeTab === 'practice' && (
+            <div className="mt-6 rounded-2xl border border-line bg-card p-6">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-bold">Exam-Style Practice Questions (Matches Past Paper Format)</h3>
+                  <p className="mt-1 text-xs text-muted">
+                    Original exam-level subjective, numerical, design, and analytical questions weighted toward your High-Priority topics — with step-by-step model solutions.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={practiceCount}
+                    onChange={(e) => setPracticeCount(e.target.value)}
+                    className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-brand"
+                  >
+                    {[4, 6, 8, 10].map((n) => (
+                      <option key={n} value={n}>
+                        {n} questions
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={practiceLang}
+                    onChange={(e) => setPracticeLang(e.target.value)}
+                    className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-brand"
+                  >
+                    <option value="english">English</option>
+                    <option value="roman_urdu">Roman Urdu</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => handleGeneratePractice('exam_style')}
+                    disabled={generatingPractice}
+                    className="rounded-xl bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                  >
+                    {generatingPractice
+                      ? 'Generating...'
+                      : content?.practice_paper
+                        ? 'Generate New Paper'
+                        : 'Generate Exam Questions'}
+                  </button>
+                </div>
+              </div>
+
+              {content?.practice_paper?.questions?.length > 0 ? (
+                <div className="mt-6 space-y-4 border-t border-line pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h4 className="font-extrabold">{content.practice_paper.title}</h4>
+                      <p className="text-xs text-muted">
+                        {content.practice_paper.questions.length} questions · Total{' '}
+                        {content.practice_paper.total_marks} marks
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={downloadPracticeMarkdown}
+                      className="rounded-xl border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-brand-soft"
+                    >
+                      ⬇ Download .md
+                    </button>
+                  </div>
+
+                  {content.practice_paper.questions.map((q, idx) => {
+                    const isOpen = Boolean(openSolutions[idx])
+                    return (
+                      <div key={idx} className="rounded-2xl border border-line bg-page/60 p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                            <span className="rounded-lg bg-brand px-2.5 py-0.5 text-white">
+                              {q.number}
+                            </span>
+                            <span className="rounded-full bg-white px-2.5 py-0.5 text-ink border border-line">
+                              {q.topic}
+                            </span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 ${
+                                PRIORITY_BADGE[q.priority] || PRIORITY_BADGE.medium
+                              }`}
+                            >
+                              {q.priority} priority
+                            </span>
+                            <span className="uppercase text-muted">{q.type}</span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 capitalize ${
+                                DIFF_BADGE[q.difficulty] || DIFF_BADGE.medium
+                              }`}
+                            >
+                              {q.difficulty}
+                            </span>
+                          </div>
+                          <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-brand border border-line">
+                            {q.marks} marks
+                          </span>
+                        </div>
+
+                        <div dir="auto" className="md mt-3 text-sm font-semibold text-ink">
+                          <ReactMarkdown>{q.question}</ReactMarkdown>
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenSolutions((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                            }
+                            className="rounded-xl border border-brand bg-white px-4 py-1.5 text-xs font-semibold text-brand hover:bg-brand hover:text-white"
+                          >
+                            {isOpen ? 'Hide Model Solution' : 'Show Model Solution & Key Points'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => jumpToTutorForTopic(q.topic)}
+                            className="rounded-xl border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-muted hover:text-brand"
+                          >
+                            Ask AI Tutor about this →
+                          </button>
+                        </div>
+
+                        {isOpen && (
+                          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+                                Model Step-by-Step Solution
+                              </p>
+                              {speechSynthSupported && q.model_solution && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSpeak(
+                                      `sol-${idx}`,
+                                      q.model_solution,
+                                      content.practice_paper.language || practiceLang,
+                                      'exam'
+                                    )
+                                  }
+                                  className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold text-ink hover:bg-page"
+                                >
+                                  {speakingKey === `sol-${idx}` ? '⏹ Stop' : '🔊 Read aloud'}
+                                </button>
+                              )}
+                            </div>
+                            <div dir="auto" className="md mt-2 text-sm text-ink">
+                              <ReactMarkdown>{q.model_solution}</ReactMarkdown>
+                            </div>
+                            {q.key_points?.length > 0 && (
+                              <div className="mt-3 border-t border-emerald-200 pt-3">
+                                <p className="text-xs font-bold text-emerald-900">
+                                  Key points graders look for:
+                                </p>
+                                <ul className="mt-1 list-disc pl-5 text-xs text-emerald-950 space-y-1">
+                                  {q.key_points.map((kp, kIdx) => (
+                                    <li key={kIdx}>{kp}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="mt-6 rounded-2xl border border-line bg-page p-10 text-center text-sm text-muted">
+                  Click <strong className="text-ink">Generate Exam Questions</strong> above to create authentic practice problems matching your uploaded past paper&apos;s real exam format (with marks &amp; worked solutions).
+                </div>
+              )}
             </div>
           )}
 

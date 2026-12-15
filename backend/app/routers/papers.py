@@ -84,6 +84,27 @@ Rules:
 - {style}
 - Format cleanly in Markdown."""
 
+EXAM_PRACTICE_SYSTEM = """You are RecallAI, a university exam paper author.
+Based on the analyzed past exam paper's EXACT question style, types, marks, command words, and topic weightage, write __COUNT__ ORIGINAL exam-style practice questions (DO NOT copy past-paper questions word for word — create fresh, realistic problems of the same rigor and format).
+CRITICAL FORMAT RULE:
+- Match the real exam format shown in the past paper's type breakdown! If the past paper is subjective/analytical/numerical (like DAA, OS, DB, Algorithms, Math — with long, short, derivation, algorithm-design, proof, or numerical questions), write ONLY subjective/analytical/numerical exam questions — DO NOT turn them into MCQs!
+- Only include MCQs if the past paper itself had MCQs.
+- Allocate more questions to High Priority topics.
+- For EVERY question include:
+  - "number": e.g. "Q1", "Q2"
+  - "topic": matching topic name
+  - "priority": "high" | "medium" | "low"
+  - "type": "long" | "short" | "numerical" | "mcq" | "other"
+  - "command_word": e.g. "prove", "design", "solve", "compare", "explain", "analyze"
+  - "marks": realistic integer marks (e.g. 5, 10, 15)
+  - "difficulty": "easy" | "medium" | "hard"
+  - "question": full, clear, exam-ready question statement (include concrete numbers, arrays, graphs, or scenarios when appropriate!)
+  - "model_solution": clear step-by-step worked solution or complete model answer (with a concrete example/walkthrough where helpful)
+  - "key_points": list of 2 to 4 short bullet points a grader looks for to award full marks
+__STYLE__
+Return ONLY valid JSON in this exact shape:
+{"title": "short practice paper title", "questions": [ ... ]}"""
+
 PRACTICE_SYSTEM = """You are RecallAI, an exam-prep question writer.
 Based on the past-paper topic weightage, command words, and difficulty distribution provided, write __COUNT__ ORIGINAL practice questions (DO NOT copy the past-paper questions word for word — create fresh scenarios and new wording testing the same high-priority concepts).
 Mix these types:
@@ -112,7 +133,9 @@ class TutorRequest(BaseModel):
 
 
 class PracticeRequest(BaseModel):
-    count: int = Field(default=8, ge=3, le=20)
+    count: int = Field(default=6, ge=3, le=15)
+    mode: str = "exam_style"  # "exam_style" (matches past paper format) or "interactive_quiz"
+    language: str = "english"
 
 
 def _check_ai_limit(user_id: str, needed: int = 1) -> tuple[str, dict]:
@@ -770,6 +793,46 @@ def ask_paper_tutor(analysis_id: str, body: TutorRequest, user=Depends(get_curre
     }
 
 
+def clean_exam_practice_questions(items) -> list[dict]:
+    cleaned = []
+    if not isinstance(items, list):
+        return cleaned
+    for idx, item in enumerate(items, start=1):
+        if not isinstance(item, dict):
+            continue
+        question = str(item.get("question") or "").strip()
+        if not question:
+            continue
+        qtype = str(item.get("type") or "long").strip().lower()
+        if qtype not in ALLOWED_QTYPES:
+            qtype = "long"
+        difficulty = str(item.get("difficulty") or "medium").strip().lower()
+        if difficulty not in ALLOWED_DIFFICULTIES:
+            difficulty = "medium"
+        priority = str(item.get("priority") or "medium").strip().lower()
+        if priority not in ("high", "medium", "low"):
+            priority = "medium"
+        raw_marks = item.get("marks")
+        marks = int(raw_marks) if isinstance(raw_marks, (int, float)) and not isinstance(raw_marks, bool) and raw_marks > 0 else 10
+        raw_kp = item.get("key_points")
+        key_points = [str(k).strip() for k in raw_kp if str(k).strip()][:5] if isinstance(raw_kp, list) else []
+        cleaned.append(
+            {
+                "number": str(item.get("number") or f"Q{idx}").strip()[:20],
+                "topic": str(item.get("topic") or "General").strip()[:80],
+                "priority": priority,
+                "type": qtype,
+                "command_word": str(item.get("command_word") or "explain").strip().lower()[:40],
+                "marks": marks,
+                "difficulty": difficulty,
+                "question": question,
+                "model_solution": str(item.get("model_solution") or "").strip(),
+                "key_points": key_points,
+            }
+        )
+    return cleaned
+
+
 @router.post("/paper-analyses/{analysis_id}/practice", status_code=201)
 def generate_practice_set(
     analysis_id: str, body: PracticeRequest, user=Depends(get_current_user)
@@ -787,18 +850,71 @@ def generate_practice_set(
 
     brief = [
         f"Past paper pack: {document['title']}",
+        f"Question type distribution in the real past paper: {stats.get('type_split', {})}",
         f"Difficulty split: {stats.get('difficulty_split', {})}",
+        f"Average marks per question: {stats.get('average_marks') or 10}",
         "Topics ranked by priority (allocate more questions to High Priority topics):",
     ]
     for t in topics[:12]:
         cws = ", ".join(t.get("command_words") or [])
         brief.append(
-            f"- {t['topic']} ({t['priority']} priority, {t['weight_percent']}% weightage, command words: {cws})"
+            f"- #{t['rank']} {t['topic']} ({t['priority']} priority, {t['weight_percent']}% weightage, {t.get('marks', 0)} marks, command words: {cws})"
         )
     if questions_ref:
-        brief.append("\nStyle reference (DO NOT copy these — write original questions):")
+        brief.append("\nStyle reference from uploaded past paper (DO NOT copy — write original questions of the SAME exam style):")
         for q in questions_ref[:15]:
-            brief.append(f"- [{q['topic']} | {q['difficulty']}] {q.get('question_summary') or q['command_word']}")
+            brief.append(
+                f"- [{q['number']} | {q['type']} | {q.get('marks') or '?'} marks | {q['topic']} | {q['command_word']}] "
+                f"{q.get('question_summary') or q['command_word']}"
+            )
+
+    if body.mode != "interactive_quiz":
+        style_instruction, is_roman_urdu = build_style_instruction("exam", body.language)
+        system = EXAM_PRACTICE_SYSTEM.replace("__COUNT__", str(body.count)).replace(
+            "__STYLE__", style_instruction
+        )
+        reminder = (
+            "\n\nReminder: Write the explanations and model solutions in Roman Urdu (Urdu using English letters, keeping technical terms and formulas in English)."
+            if is_roman_urdu
+            else ""
+        )
+        try:
+            data = parse_json(generate_json(system, "\n".join(brief) + reminder))
+            if isinstance(data, list):
+                data = {"questions": data}
+            exam_questions = clean_exam_practice_questions(data.get("questions"))
+        except HTTPException:
+            raise
+        except AIUnavailable as error:
+            raise HTTPException(status_code=503, detail=str(error))
+        except Exception as error:
+            print(f"Exam-style practice generation failed: {error!r}")
+            raise HTTPException(
+                status_code=502, detail="Could not generate exam-style practice questions. Please try again."
+            )
+
+        if not exam_questions:
+            raise HTTPException(
+                status_code=502, detail="The AI returned no valid practice questions. Please try again."
+            )
+
+        practice_paper = {
+            "title": str(data.get("title") or f"{document['title']} — Practice Exam").strip()[:120],
+            "language": "roman_urdu" if is_roman_urdu else "english",
+            "total_marks": sum(q["marks"] for q in exam_questions),
+            "questions": exam_questions,
+        }
+        updated_content = {**content, "practice_paper": practice_paper}
+        supabase.table("paper_analyses").update({"content": updated_content}).eq("id", analysis_id).eq(
+            "user_id", user["id"]
+        ).execute()
+        supabase.table("usage_logs").insert({"user_id": user["id"], "action": "ai_quiz"}).execute()
+        return {
+            "mode": "exam_style",
+            "practice_paper": practice_paper,
+            "ai_used": used["ai_used"] + 1,
+            "ai_limit": used["ai_limit"],
+        }
 
     system = PRACTICE_SYSTEM.replace("__COUNT__", str(body.count))
     try:
@@ -852,6 +968,7 @@ def generate_practice_set(
 
     supabase.table("usage_logs").insert({"user_id": user["id"], "action": "ai_quiz"}).execute()
     return {
+        "mode": "interactive_quiz",
         "id": quiz["id"],
         "title": title,
         "num_questions": len(cleaned),

@@ -55,7 +55,7 @@ export default function Chat() {
   const [selected, setSelected] = useState([])
   const [style, setStyle] = useState('beginner')
   const [language, setLanguage] = useState('english')
-  const [generalAi, setGeneralAi] = useState(false)
+  const [generalAi, setGeneralAi] = useState(searchParams.get('general') === '1')
   const [messages, setMessages] = useState([])
   const [conversations, setConversations] = useState([])
   const [conversationId, setConversationId] = useState(null)
@@ -81,7 +81,7 @@ export default function Chat() {
   const selectedRef = useRef([])
   const styleRef = useRef('beginner')
   const languageRef = useRef('english')
-  const generalAiRef = useRef(false)
+  const generalAiRef = useRef(searchParams.get('general') === '1')
   const conversationIdRef = useRef(null)
   const loadingRef = useRef(false)
   const limitReachedRef = useRef(false)
@@ -593,30 +593,53 @@ export default function Chat() {
 
           <div className="border-t border-line p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1 rounded-xl border border-line bg-page p-1 text-xs font-semibold">
-                <span className="px-2 text-muted">Reply in:</span>
-                <button
-                  type="button"
-                  onClick={() => setLanguage('english')}
-                  className={`rounded-lg px-3 py-1 transition ${
-                    language === 'english' ? 'bg-brand text-white' : 'text-ink hover:bg-brand-soft'
-                  }`}
-                >
-                  English
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLanguage('roman_urdu')}
-                  className={`rounded-lg px-3 py-1 transition ${
-                    language === 'roman_urdu' ? 'bg-brand text-white' : 'text-ink hover:bg-brand-soft'
-                  }`}
-                >
-                  Roman Urdu
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1 rounded-xl border border-line bg-page p-1 text-xs font-semibold">
+                  <span className="px-2 text-muted">Mode:</span>
+                  <button
+                    type="button"
+                    onClick={() => setGeneralAi(false)}
+                    className={`rounded-lg px-3 py-1 transition ${
+                      !generalAi ? 'bg-brand text-white' : 'text-ink hover:bg-brand-soft'
+                    }`}
+                  >
+                    My Sources
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGeneralAi(true)}
+                    className={`rounded-lg px-3 py-1 transition ${
+                      generalAi ? 'bg-brand text-white' : 'text-ink hover:bg-brand-soft'
+                    }`}
+                  >
+                    ✨ General AI + Examples
+                  </button>
+                </div>
+                <div className="inline-flex items-center gap-1 rounded-xl border border-line bg-page p-1 text-xs font-semibold">
+                  <span className="px-2 text-muted">Reply in:</span>
+                  <button
+                    type="button"
+                    onClick={() => setLanguage('english')}
+                    className={`rounded-lg px-3 py-1 transition ${
+                      language === 'english' ? 'bg-brand text-white' : 'text-ink hover:bg-brand-soft'
+                    }`}
+                  >
+                    English
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLanguage('roman_urdu')}
+                    className={`rounded-lg px-3 py-1 transition ${
+                      language === 'roman_urdu' ? 'bg-brand text-white' : 'text-ink hover:bg-brand-soft'
+                    }`}
+                  >
+                    Roman Urdu
+                  </button>
+                </div>
               </div>
               {language === 'roman_urdu' && (
-                <span className="text-xs text-brand font-medium">
-                  Roman Urdu answers read aloud in Hindi/Urdu pronunciation
+                <span className="text-xs font-medium text-brand">
+                  Roman Urdu reads aloud in Hindi/Urdu pronunciation
                 </span>
               )}
             </div>

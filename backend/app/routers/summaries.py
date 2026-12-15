@@ -27,11 +27,18 @@ Task: {kind}
 {style}
 Format the answer in Markdown."""
 
+GENERAL_SUMMARY_TEMPLATE = """You are RecallAI, a helpful study tutor.
+Start from the provided material (citing it where relevant: {cite_rule}), AND enrich the explanation using general subject knowledge and concrete real-world examples so the student truly understands every concept.
+Task: {kind}
+{style}
+Format the answer in Markdown."""
+
 
 class SummaryRequest(BaseModel):
     kind: Literal["summary", "key_points", "notes", "definitions"] = "summary"
     style: str = "beginner"
     language: Optional[str] = None
+    general_ai: bool = False
     page_from: Optional[int] = None
     page_to: Optional[int] = None
 
@@ -88,7 +95,8 @@ def create_summary(doc_id: str, body: SummaryRequest, user=Depends(get_current_u
         else "Cite pages like [p. 12] after the statements they support."
     )
     style_instruction, is_roman_urdu = build_style_instruction(body.style, body.language)
-    system = SYSTEM_TEMPLATE.format(
+    template = GENERAL_SUMMARY_TEMPLATE if body.general_ai else SYSTEM_TEMPLATE
+    system = template.format(
         cite_rule=cite_rule,
         kind=KINDS[body.kind],
         style=style_instruction,

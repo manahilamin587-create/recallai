@@ -81,8 +81,11 @@ export const api = {
     request(`/api/paper-analyses/${analysisId}/priority-notes`, json('POST', payload)),
   askPaperTutor: (analysisId, payload) =>
     request(`/api/paper-analyses/${analysisId}/tutor`, json('POST', payload)),
-  generatePaperPractice: (analysisId, count) =>
-    request(`/api/paper-analyses/${analysisId}/practice`, json('POST', { count })),
+  generatePaperPractice: (analysisId, payload) =>
+    request(
+      `/api/paper-analyses/${analysisId}/practice`,
+      json('POST', typeof payload === 'number' ? { count: payload } : payload)
+    ),
   paperTrends: () => request('/api/paper-trends'),
   addYoutube: (url) => request('/api/youtube', json('POST', { url })),
   chat: (payload) => request('/api/chat', json('POST', payload)),
