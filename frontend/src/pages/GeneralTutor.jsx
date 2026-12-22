@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import ReactMarkdown from 'react-markdown'
 import AppShell from '../components/AppShell.jsx'
+import SafeMarkdown from '../components/SafeMarkdown.jsx'
 import { useVoice } from '../context/VoiceContext.jsx'
 import { api } from '../lib/api'
 import {
@@ -183,16 +183,17 @@ export default function GeneralTutor() {
   }
 
   // Register this page's input box with Hands-Free Voice Control ("start typing" -> "send")
+  const registerDictationTarget = voice?.registerDictationTarget
   useEffect(() => {
-    if (!voice?.registerDictationTarget) return
-    return voice.registerDictationTarget({
+    if (!registerDictationTarget) return
+    return registerDictationTarget({
       getText: () => questionRef.current,
       setText: (val) => setQuestion(val),
       focusInput: () => inputRef.current?.focus(),
       submit: (val) => sendQuestion(val),
       setLanguage: (lang) => setLanguage(lang),
     })
-  }, [voice])
+  }, [registerDictationTarget])
 
   function handleSubmit(e) {
     e.preventDefault()
@@ -348,10 +349,16 @@ export default function GeneralTutor() {
               </p>
             </div>
             {voice?.enabled && (
-              <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
+              <span className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
+                </span>
                 {voice.mode === 'dictation'
-                  ? '✍️ Voice typing... say "send" to ask'
-                  : '🎙️ Say "start typing" to dictate'}
+                  ? voice.speaking
+                    ? 'Listening & typing... say "send" to ask'
+                    : 'Voice typing ON... say "send" to ask'
+                  : 'Say "start typing" to dictate'}
               </span>
             )}
           </div>
@@ -387,7 +394,7 @@ export default function GeneralTutor() {
                       {m.language === 'roman_urdu' ? 'Roman Urdu' : 'English'}
                     </span>
                     <div dir="auto" className="md mt-2 text-sm text-ink">
-                      <ReactMarkdown>{m.text}</ReactMarkdown>
+                      <SafeMarkdown>{m.text}</SafeMarkdown>
                     </div>
                     {speechSynthSupported && (
                       <div className="mt-3 flex items-center gap-2">

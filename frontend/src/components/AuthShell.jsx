@@ -10,8 +10,11 @@ const HIGHLIGHTS = [
 export default function AuthShell({ title, subtitle, children }) {
   return (
     <div className="grid min-h-screen bg-page lg:grid-cols-2">
-      {/* Left Deep Navy Brand Panel */}
-      <div className="hidden flex-col justify-between bg-gradient-to-br from-[#000047] via-[#000066] to-[#000075] p-12 text-white lg:flex">
+      {/* Left Deep Midnight Navy Brand Panel */}
+      <div
+        className="hidden flex-col justify-between p-12 text-white lg:flex"
+        style={{ background: 'var(--season-hero)' }}
+      >
         <div>
           <Link to="/" className="inline-flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-xl ring-1 ring-white/20">
@@ -50,11 +53,11 @@ export default function AuthShell({ title, subtitle, children }) {
 
       {/* Right Auth Card */}
       <div className="flex items-center justify-center px-5 py-12">
-        <div className="w-full max-w-md rounded-3xl border border-line bg-card p-8 shadow-xl shadow-[#000075]/5 sm:p-10">
-          <Link to="/" className="inline-flex items-center gap-2 text-xl font-extrabold text-[#000047] lg:hidden">
-            📚 Recall<span className="text-brand">AI</span>
+        <div className="w-full max-w-md rounded-3xl border border-line bg-card p-8 shadow-xl shadow-brand-dark/5 sm:p-10">
+          <Link to="/" className="inline-flex items-center gap-2 text-xl font-extrabold text-brand-dark lg:hidden">
+            Recall<span className="text-brand">AI</span>
           </Link>
-          <h1 className="mt-4 text-2xl font-extrabold text-[#000047] lg:mt-0">{title}</h1>
+          <h1 className="mt-4 text-2xl font-extrabold text-brand-dark lg:mt-0">{title}</h1>
           <p className="mt-1.5 text-sm text-muted">{subtitle}</p>
           <div className="mt-7">{children}</div>
         </div>

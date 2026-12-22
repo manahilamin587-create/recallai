@@ -9,6 +9,7 @@ from app.auth import get_current_user
 from app.config import PLAN_LIMITS
 from app.routers.documents import get_plan
 from app.routers.youtube import parse_segment_start_seconds
+from app.security import is_valid_uuid, require_owned_row
 from app.services.ai import AIUnavailable, embed_texts, generate_answer
 from app.supabase_client import supabase
 
@@ -64,7 +65,7 @@ NOT_FOUND_MESSAGE = "I could not find this in your selected documents."
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
-    document_ids: Optional[list[str]] = None
+    document_ids: Optional[list[str]] = Field(default=None, max_length=25)
     style: str = "beginner"
     language: Optional[str] = None
     general_ai: bool = False
@@ -98,19 +99,7 @@ def page_label(match: dict, source_type: str = "pdf") -> str:
 
 
 def own_conversation(conversation_id: str, user_id: str) -> dict:
-    try:
-        result = (
-            supabase.table("conversations")
-            .select("*")
-            .eq("id", conversation_id)
-            .eq("user_id", user_id)
-            .execute()
-        )
-    except Exception:
-        raise HTTPException(status_code=404, detail="Conversation not found.")
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Conversation not found.")
-    return result.data[0]
+    return require_owned_row("conversations", conversation_id, user_id, "Conversation")
 
 
 def save_exchange(user_id: str, conversation_id, question: str, style: str, result: dict):
@@ -218,7 +207,10 @@ def chat(body: ChatRequest, user=Depends(get_current_user)):
                 .eq("status", "ready")
             )
             if body.document_ids:
-                query = query.in_("id", body.document_ids)
+                valid_doc_ids = [d for d in body.document_ids if is_valid_uuid(d)]
+                if len(valid_doc_ids) != len(body.document_ids):
+                    raise HTTPException(status_code=400, detail="Invalid document selection.")
+                query = query.in_("id", valid_doc_ids)
             docs = query.execute().data
         except Exception:
             raise HTTPException(status_code=400, detail="Invalid document selection.")

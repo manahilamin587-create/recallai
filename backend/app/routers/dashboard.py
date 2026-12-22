@@ -18,7 +18,14 @@ def dashboard(user=Depends(get_current_user)):
     plan = get_plan(uid)
     usage = ai_usage(uid, plan)
 
-    documents = supabase.table("documents").select("id").eq("user_id", uid).execute().data
+    documents = (
+        supabase.table("documents")
+        .select("id,title,source_type,page_count,status,created_at")
+        .eq("user_id", uid)
+        .order("created_at", desc=True)
+        .execute()
+        .data
+    )
     quizzes = supabase.table("quizzes").select("id,title").eq("user_id", uid).execute().data
     quiz_titles = {q["id"]: q["title"] for q in quizzes}
     attempts = (
@@ -126,9 +133,20 @@ def dashboard(user=Depends(get_current_user)):
     for c in cards:
         count(c["last_reviewed_at"])
 
-    # Today's study tasks & nearest upcoming exam (graceful if migration 009 not run yet)
+    # Compute active study streak (consecutive days ending today or yesterday)
+    streak_days = 0
+    for d in reversed(days):
+        if activity[d] > 0:
+            streak_days += 1
+        elif d == today.isoformat():
+            continue
+        else:
+            break
+
+    # Today's study tasks & upcoming exams (graceful if migration 009 not run yet)
     today_tasks = []
     upcoming_exam = None
+    upcoming_exams = []
     try:
         today_str = datetime.now(timezone.utc).date().isoformat()
         study_plans_rows = (
@@ -140,14 +158,15 @@ def dashboard(user=Depends(get_current_user)):
             .execute()
             .data
         )
-        if study_plans_rows:
-            nearest = study_plans_rows[0]
-            upcoming_exam = {
-                **nearest,
-                "days_remaining": (
-                    datetime.fromisoformat(nearest["exam_date"]).date() - today
-                ).days,
+        upcoming_exams = [
+            {
+                **row,
+                "days_remaining": (datetime.fromisoformat(row["exam_date"]).date() - today).days,
             }
+            for row in study_plans_rows[:8]
+        ]
+        if upcoming_exams:
+            upcoming_exam = upcoming_exams[0]
         plan_titles = {p["id"]: p["title"] for p in study_plans_rows}
         task_rows = (
             supabase.table("study_tasks")
@@ -164,7 +183,21 @@ def dashboard(user=Depends(get_current_user)):
     return {
         "plan": plan,
         **usage,
-        "documents": {"count": len(documents), "limit": PLAN_LIMITS[plan]["max_documents"]},
+        "streak_days": streak_days,
+        "documents": {
+            "count": len(documents),
+            "limit": PLAN_LIMITS[plan]["max_documents"],
+            "recent": [
+                {
+                    "id": d["id"],
+                    "title": d.get("title") or "Untitled",
+                    "source_type": d.get("source_type") or "pdf",
+                    "page_count": d.get("page_count") or 0,
+                    "status": d.get("status") or "ready",
+                }
+                for d in documents[:3]
+            ],
+        },
         "quizzes": {
             "count": len(quizzes),
             "attempts": len(attempts),
@@ -188,4 +221,5 @@ def dashboard(user=Depends(get_current_user)):
         "activity": [{"date": d, "count": activity[d]} for d in days],
         "today_tasks": today_tasks,
         "upcoming_exam": upcoming_exam,
+        "upcoming_exams": upcoming_exams,
     }

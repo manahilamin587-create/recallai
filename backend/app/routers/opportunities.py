@@ -1,3 +1,4 @@
+import re
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -5,8 +6,10 @@ from pydantic import BaseModel, Field
 
 from app.auth import get_current_user
 from app.routers.chat import ai_usage, build_style_instruction
+from app.routers.diagrams import clean_mermaid_code
 from app.routers.documents import get_plan
 from app.routers.quizzes import parse_json
+from app.security import require_owned_row
 from app.services.ai import AIUnavailable, generate_json
 from app.supabase_client import supabase
 
@@ -142,6 +145,67 @@ class CareerPrepRequest(BaseModel):
     language: str = "english"
 
 
+class TopicSubtopicsRequest(BaseModel):
+    topic: str = Field(min_length=2, max_length=160)
+    target_name: str = Field(default="", max_length=180)
+    role_or_program: str = Field(default="", max_length=160)
+    category: str = Field(default="Technical", max_length=60)
+    language: str = "english"
+
+
+class SubtopicDetailRequest(BaseModel):
+    topic: str = Field(min_length=2, max_length=160)
+    subtopic: str = Field(min_length=2, max_length=160)
+    target_name: str = Field(default="", max_length=180)
+    language: str = "english"
+
+
+SUBTOPICS_SYSTEM = """You are RecallAI, an expert curriculum & interview mentor.
+Break down the given study/interview topic into 5 to 6 essential, concrete subtopics that students must master for interviews or exams.
+Return ONLY valid JSON in this exact shape:
+{
+  "topic": "Topic Name",
+  "subtopics": [
+    {
+      "name": "Concise Subtopic Name (2 to 5 words)",
+      "summary": "1-sentence overview of what this subtopic covers",
+      "importance": "High | Core | Practical"
+    }
+  ]
+}
+__STYLE__"""
+
+SUBTOPIC_DETAIL_SYSTEM = """You are RecallAI, a visual technical mentor.
+Explain the requested subtopic clearly and provide a valid Mermaid visual diagram (`flowchart TD` or `mindmap`) representing how the concept works visually.
+
+CRITICAL MERMAID RULES:
+- Start `mermaid_code` with `flowchart TD` (recommended) or `mindmap`.
+- For `flowchart TD`, wrap EVERY node label in double quotes like `A["Concept Root"] --> B["Step or Component"]`. Never put unquoted parentheses, brackets, or colons outside quotes. Include 5 to 8 connected nodes.
+- Keep Mermaid labels concise and in English so the diagram renders reliably.
+
+Return ONLY valid JSON in this exact shape:
+{
+  "subtopic": "Subtopic Name",
+  "summary": "Clear 3-4 sentence explanation of how this subtopic works.",
+  "key_points": [
+    "Key point 1",
+    "Key point 2",
+    "Key point 3",
+    "Key point 4"
+  ],
+  "example": "Concrete real-world or code/interview example (3-5 sentences).",
+  "interview_tip": "What interviewers or examiners specifically look for (1-2 sentences).",
+  "visual_kind": "flowchart",
+  "mermaid_code": "flowchart TD\\n  A[\\\"Main Concept\\\"] --> B[\\\"Part 1\\\"]",
+  "visual_nodes": [
+    { "label": "Component or Step 1", "role": "Short 1-sentence visual role" },
+    { "label": "Component or Step 2", "role": "Short 1-sentence visual role" },
+    { "label": "Component or Step 3", "role": "Short 1-sentence visual role" }
+  ]
+}
+__STYLE__"""
+
+
 def _check_ai_limit(user_id: str) -> dict:
     plan = get_plan(user_id)
     used = ai_usage(user_id, plan)
@@ -153,24 +217,63 @@ def _check_ai_limit(user_id: str) -> dict:
     return used
 
 
+_NOISE_TITLES = {
+    "sample",
+    "samples",
+    "past paper",
+    "past papers",
+    "sample past paper",
+    "sample past papers",
+    "document",
+    "documents",
+    "notes",
+    "study notes",
+    "untitled",
+    "test",
+    "quiz",
+    "lecture",
+    "assignment",
+    "slides",
+}
+
+
+def _clean_profile_label(raw: str, max_len: int = 42) -> str:
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    # Strip YouTube pipe suffixes ("Title | Channel | Playlist") and lecture prefixes ("Lec-8: ...")
+    text = text.split("|", 1)[0].strip()
+    text = re.sub(r"^(?:lec(?:ture)?|ch(?:apter)?|unit|module|week)\s*[-_:#]?\s*\d+\s*[:.\-–]?\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s*\(?\s*with examples?\s*\)?$", "", text, flags=re.IGNORECASE).strip()
+    text = re.sub(r"\s+", " ", text).strip(" -–:|")
+    if not text or len(text) < 3:
+        return ""
+    low = text.lower()
+    if low in _NOISE_TITLES or low.startswith("sample "):
+        return ""
+    if len(text) > max_len:
+        text = text[: max_len - 1].rsplit(" ", 1)[0].strip() or text[:max_len]
+    return text
+
+
 def _infer_study_profile(user_id: str) -> dict:
-    """Detect what the student is studying from their RecallAI library, quizzes, papers & visuals."""
+    """Detect a concise, clean set of core subjects/topics from RecallAI studies."""
     subjects: list[str] = []
     topics: list[str] = []
     seen_s: set[str] = set()
     seen_t: set[str] = set()
 
     def add_subject(val: str):
-        clean = (val or "").strip()
+        clean = _clean_profile_label(val)
         if clean and clean.lower() not in seen_s:
             seen_s.add(clean.lower())
-            subjects.append(clean[:80])
+            subjects.append(clean)
 
     def add_topic(val: str):
-        clean = (val or "").strip()
-        if clean and clean.lower() not in seen_t and clean.lower() != "general":
+        clean = _clean_profile_label(val, max_len=36)
+        if clean and clean.lower() not in seen_t and clean.lower() not in seen_s and clean.lower() != "general":
             seen_t.add(clean.lower())
-            topics.append(clean[:60])
+            topics.append(clean)
 
     try:
         docs = (
@@ -178,7 +281,7 @@ def _infer_study_profile(user_id: str) -> dict:
             .select("title")
             .eq("user_id", user_id)
             .order("created_at", desc=True)
-            .limit(15)
+            .limit(10)
             .execute()
             .data
         )
@@ -208,7 +311,7 @@ def _infer_study_profile(user_id: str) -> dict:
             supabase.table("quiz_questions")
             .select("topic")
             .eq("user_id", user_id)
-            .limit(30)
+            .limit(20)
             .execute()
             .data
         )
@@ -223,7 +326,7 @@ def _infer_study_profile(user_id: str) -> dict:
             .select("title")
             .eq("user_id", user_id)
             .order("created_at", desc=True)
-            .limit(10)
+            .limit(6)
             .execute()
             .data
         )
@@ -233,8 +336,8 @@ def _infer_study_profile(user_id: str) -> dict:
         pass
 
     return {
-        "subjects": subjects[:10],
-        "topics": topics[:16],
+        "subjects": subjects[:4],
+        "topics": topics[:5],
     }
 
 
@@ -557,10 +660,140 @@ def prepare_for_opportunity(body: CareerPrepRequest, user=Depends(get_current_us
     }
 
 
+def _fallback_flowchart(subtopic: str, nodes: list[dict]) -> str:
+    safe_root = re.sub(r'["\n\r]', "", subtopic)[:40] or "Topic"
+    lines = ["flowchart TD", f'  R["{safe_root}"]']
+    for idx, node in enumerate(nodes[:6]):
+        label = re.sub(r'["\n\r]', "", str(node.get("label") or f"Step {idx + 1}"))[:42]
+        nid = f"N{idx}"
+        lines.append(f'  R --> {nid}["{label}"]')
+    return "\n".join(lines)
+
+
+@router.post("/topic-subtopics")
+def get_topic_subtopics(body: TopicSubtopicsRequest, user=Depends(get_current_user)):
+    used = _check_ai_limit(user["id"])
+    style_instruction, is_roman_urdu = build_style_instruction("example", body.language)
+    style_note = (
+        f"Write 'summary' in Roman Urdu keeping technical names in English. {style_instruction}"
+        if is_roman_urdu
+        else "Keep subtopic names crisp and standard."
+    )
+    system = SUBTOPICS_SYSTEM.replace("__STYLE__", style_note)
+    prompt = "\n".join(
+        [
+            f"Main topic: {body.topic.strip()}",
+            f"Category: {body.category.strip()}",
+            f"Target opportunity / role: {body.target_name.strip()} ({body.role_or_program.strip()})"
+            if body.target_name.strip()
+            else "Context: University & technical interview preparation",
+        ]
+    )
+    try:
+        data = parse_json(generate_json(system, prompt))
+    except HTTPException:
+        raise
+    except AIUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error))
+    except Exception as error:
+        print(f"Subtopics generation failed: {error!r}")
+        raise HTTPException(status_code=502, detail="Could not load subtopics right now. Please try again.")
+
+    raw_subs = data.get("subtopics") if isinstance(data, dict) else []
+    subtopics = []
+    for item in raw_subs if isinstance(raw_subs, list) else []:
+        if isinstance(item, dict) and str(item.get("name") or "").strip():
+            subtopics.append(
+                {
+                    "name": str(item.get("name")).strip()[:90],
+                    "summary": str(item.get("summary") or "").strip()[:220],
+                    "importance": str(item.get("importance") or "Core").strip()[:30],
+                }
+            )
+    if not subtopics:
+        raise HTTPException(status_code=502, detail="No subtopics returned. Please try again.")
+
+    supabase.table("usage_logs").insert({"user_id": user["id"], "action": "ai_subtopics"}).execute()
+    return {
+        "topic": body.topic.strip(),
+        "subtopics": subtopics[:6],
+        "ai_used": used["ai_used"] + 1,
+        "ai_limit": used["ai_limit"],
+    }
+
+
+@router.post("/subtopic-detail")
+def get_subtopic_detail(body: SubtopicDetailRequest, user=Depends(get_current_user)):
+    used = _check_ai_limit(user["id"])
+    style_instruction, is_roman_urdu = build_style_instruction("example", body.language)
+    style_note = (
+        f"Write 'summary', 'key_points', 'example', and 'interview_tip' in Roman Urdu keeping technical terms in English. {style_instruction}"
+        if is_roman_urdu
+        else "Keep explanations clear, structured, and concrete."
+    )
+    system = SUBTOPIC_DETAIL_SYSTEM.replace("__STYLE__", style_note)
+    prompt = "\n".join(
+        [
+            f"Parent topic: {body.topic.strip()}",
+            f"Subtopic to explain & visualize: {body.subtopic.strip()}",
+            f"Target role/program: {body.target_name.strip() or 'Technical & Academic Prep'}",
+        ]
+    )
+    try:
+        data = parse_json(generate_json(system, prompt))
+    except HTTPException:
+        raise
+    except AIUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error))
+    except Exception as error:
+        print(f"Subtopic detail failed: {error!r}")
+        raise HTTPException(status_code=502, detail="Could not load subtopic details right now. Please try again.")
+
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=502, detail="Invalid subtopic detail returned.")
+
+    visual_nodes = []
+    for n in data.get("visual_nodes") if isinstance(data.get("visual_nodes"), list) else []:
+        if isinstance(n, dict) and str(n.get("label") or "").strip():
+            visual_nodes.append(
+                {
+                    "label": str(n.get("label")).strip()[:80],
+                    "role": str(n.get("role") or "").strip()[:220],
+                }
+            )
+
+    visual_kind = str(data.get("visual_kind") or "flowchart").strip().lower()
+    if visual_kind not in ("flowchart", "mindmap", "class", "erd", "sequence"):
+        visual_kind = "flowchart"
+
+    mermaid_code = clean_mermaid_code(data.get("mermaid_code", ""), visual_kind)
+    if not mermaid_code:
+        mermaid_code = _fallback_flowchart(body.subtopic.strip(), visual_nodes)
+
+    key_points = [
+        str(p).strip()[:240]
+        for p in (data.get("key_points") if isinstance(data.get("key_points"), list) else [])
+        if str(p).strip()
+    ][:6]
+
+    supabase.table("usage_logs").insert({"user_id": user["id"], "action": "ai_subtopic_detail"}).execute()
+    return {
+        "topic": body.topic.strip(),
+        "subtopic": str(data.get("subtopic") or body.subtopic).strip()[:120],
+        "summary": str(data.get("summary") or "").strip()[:900],
+        "key_points": key_points,
+        "example": str(data.get("example") or "").strip()[:900],
+        "interview_tip": str(data.get("interview_tip") or "").strip()[:400],
+        "visual_kind": visual_kind,
+        "mermaid_code": mermaid_code,
+        "visual_nodes": visual_nodes[:6],
+        "ai_used": used["ai_used"] + 1,
+        "ai_limit": used["ai_limit"],
+    }
+
+
 @router.delete("/saved/{save_id}")
 def delete_saved_opportunity(save_id: str, user=Depends(get_current_user)):
-    try:
-        supabase.table("opportunity_saves").delete().eq("id", save_id).eq("user_id", user["id"]).execute()
-    except Exception:
-        raise HTTPException(status_code=404, detail="Saved item not found.")
-    return {"deleted": save_id}
+    row = require_owned_row("opportunity_saves", save_id, user["id"], "Saved item")
+    supabase.table("opportunity_saves").delete().eq("id", row["id"]).eq("user_id", user["id"]).execute()
+    return {"deleted": row["id"]}

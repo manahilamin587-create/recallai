@@ -8,6 +8,7 @@ from app.auth import get_current_user
 from app.routers.chat import ai_usage, build_style_instruction
 from app.routers.documents import get_plan, own_document
 from app.routers.quizzes import parse_json
+from app.security import require_owned_row
 from app.services.ai import AIUnavailable, generate_json
 from app.supabase_client import supabase
 
@@ -508,8 +509,6 @@ def list_all_diagrams(user=Depends(get_current_user)):
 
 @router.delete("/diagrams/{diagram_id}")
 def delete_diagram(diagram_id: str, user=Depends(get_current_user)):
-    try:
-        supabase.table("diagrams").delete().eq("id", diagram_id).eq("user_id", user["id"]).execute()
-    except Exception:
-        raise HTTPException(status_code=404, detail="Diagram not found.")
-    return {"deleted": diagram_id}
+    row = require_owned_row("diagrams", diagram_id, user["id"], "Diagram")
+    supabase.table("diagrams").delete().eq("id", row["id"]).eq("user_id", user["id"]).execute()
+    return {"deleted": row["id"]}

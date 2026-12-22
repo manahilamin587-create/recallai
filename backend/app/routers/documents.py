@@ -5,6 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 
 from app.auth import get_current_user
 from app.config import MAX_PAGES, MAX_UPLOAD_MB, PLAN_LIMITS
+from app.security import read_limited_upload, require_owned_row, sanitize_filename, verify_magic_bytes
 from app.services.indexing import index_document
 from app.supabase_client import supabase
 
@@ -19,15 +20,7 @@ def get_plan(user_id: str) -> str:
 
 
 def own_document(doc_id: str, user_id: str) -> dict:
-    try:
-        result = (
-            supabase.table("documents").select("*").eq("id", doc_id).eq("user_id", user_id).execute()
-        )
-    except Exception:
-        raise HTTPException(status_code=404, detail="Document not found.")
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Document not found.")
-    return result.data[0]
+    return require_owned_row("documents", doc_id, user_id, "Document")
 
 
 @router.get("")
@@ -56,13 +49,17 @@ def upload_document(
     user=Depends(get_current_user),
 ):
     kind = doc_kind if doc_kind in ("notes", "past_paper") else "notes"
-    filename = file.filename or "document.pdf"
+    filename = sanitize_filename(file.filename or "document.pdf", "document.pdf")
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
 
-    data = file.file.read()
-    if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
-        raise HTTPException(status_code=413, detail=f"File is larger than {MAX_UPLOAD_MB} MB.")
+    data = read_limited_upload(
+        file.file,
+        MAX_UPLOAD_MB * 1024 * 1024,
+        f"File is larger than {MAX_UPLOAD_MB} MB.",
+    )
+    if not verify_magic_bytes(data, ".pdf"):
+        raise HTTPException(status_code=400, detail="Invalid PDF file header.")
 
     # Plan limit
     plan = get_plan(user["id"])

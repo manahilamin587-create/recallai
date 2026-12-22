@@ -577,7 +577,7 @@ export function matchNavCommand(rawTranscript) {
   if (!text) return null
 
   const rules = [
-    { match: /\b(general\s*ai|general\s*tutor|ai\s*tutor|tutor)\b/, path: '/tutor', label: 'General AI Tutor' },
+    { match: /\b(general\s*ai|journal\s*ai|general\s*tutor|journal\s*tutor|ai\s*tutor|tutor)\b/, path: '/tutor', label: 'General AI Tutor' },
     { match: /\b(dashboard|home)\b/, path: '/dashboard', label: 'Dashboard' },
     { match: /\b(library|documents|docs)\b/, path: '/library', label: 'Library' },
     { match: /\b(ask\s*sources?|ask\s*ai|chat|sources?)\b/, path: '/chat', label: 'Ask From Sources' },

@@ -1,17 +1,235 @@
 @import "tailwindcss";
 
-@theme {
-  --color-page: #f2f5fb;
-  --color-card: #ffffff;
-  --color-ink: #0a1033;
-  --color-muted: #525d82;
-  --color-line: #d8e0f2;
-  --color-brand: #000075;
-  --color-brand-dark: #000047;
-  --color-brand-mid: #1a24a8;
-  --color-brand-soft: #eaeefe;
-  --color-accent: #f59e0b;
-  --color-success: #0d9488;
+:root,
+[data-theme="navy"] {
+  --t-page: #eef2f9;
+  --t-card: #ffffff;
+  --t-ink: #060d26;
+  --t-muted: #4a5878;
+  --t-line: #d2dcf0;
+  --t-brand: #081448;
+  --t-brand-dark: #030824;
+  --t-brand-mid: #0f226b;
+  --t-brand-soft: #e3e9f7;
+  --t-accent: #1d4ed8;
+  --t-success: #0d9488;
+  --season-sidebar: linear-gradient(180deg, #020617 0%, #050d33 55%, #091752 100%);
+  --season-hero: linear-gradient(135deg, #020617 0%, #061242 55%, #0c1f6b 100%);
+  --season-chart-bg: #eef3fc;
+  --season-chart-bar: #0a1954;
+  --season-rank-bg: #fef9e7;
+  --season-calendar-bg: #eefaf7;
+  --season-tutor-bg: #edf2fc;
+}
+
+[data-theme="teal"] {
+  --t-page: #eef6f4;
+  --t-card: #ffffff;
+  --t-ink: #082722;
+  --t-muted: #456861;
+  --t-line: #cce3de;
+  --t-brand: #0b5d50;
+  --t-brand-dark: #063b33;
+  --t-brand-mid: #107868;
+  --t-brand-soft: #e2f3ef;
+  --t-accent: #0d9488;
+  --t-success: #059669;
+  --season-sidebar: linear-gradient(180deg, #052e27 0%, #08483e 55%, #0b5d50 100%);
+  --season-hero: linear-gradient(135deg, #052e27 0%, #094f44 55%, #0e6f60 100%);
+  --season-chart-bg: #eaf6f3;
+  --season-chart-bar: #0b5d50;
+  --season-rank-bg: #fef9e7;
+  --season-calendar-bg: #eef8f6;
+  --season-tutor-bg: #e7f4f1;
+}
+
+[data-theme="maroon"] {
+  --t-page: #f8f4f2;
+  --t-card: #ffffff;
+  --t-ink: #2b0f13;
+  --t-muted: #724e53;
+  --t-line: #ead8d6;
+  --t-brand: #631d24;
+  --t-brand-dark: #3f1015;
+  --t-brand-mid: #842832;
+  --t-brand-soft: #f6e7e6;
+  --t-accent: #b91c1c;
+  --t-success: #0d9488;
+  --season-sidebar: linear-gradient(180deg, #330c10 0%, #4d151b 55%, #631d24 100%);
+  --season-hero: linear-gradient(135deg, #330c10 0%, #52171d 55%, #75222b 100%);
+  --season-chart-bg: #fbf1ef;
+  --season-chart-bar: #631d24;
+  --season-rank-bg: #fef8e6;
+  --season-calendar-bg: #f6f2ef;
+  --season-tutor-bg: #f9eeec;
+}
+
+[data-theme="forest"] {
+  --t-page: #f1f6f1;
+  --t-card: #ffffff;
+  --t-ink: #102617;
+  --t-muted: #4b6955;
+  --t-line: #d2e4d6;
+  --t-brand: #2d5a3c;
+  --t-brand-dark: #183622;
+  --t-brand-mid: #3b754f;
+  --t-brand-soft: #e5f2e9;
+  --t-accent: #16a34a;
+  --t-success: #059669;
+  --season-sidebar: linear-gradient(180deg, #132b1b 0%, #20442d 55%, #2d5a3c 100%);
+  --season-hero: linear-gradient(135deg, #132b1b 0%, #234b31 55%, #346947 100%);
+  --season-chart-bg: #ebf4ed;
+  --season-chart-bar: #2d5a3c;
+  --season-rank-bg: #fef9e7;
+  --season-calendar-bg: #eef7f0;
+  --season-tutor-bg: #e9f3ec;
+}
+
+[data-theme="indigo"] {
+  --t-page: #f0f2fc;
+  --t-card: #ffffff;
+  --t-ink: #16153b;
+  --t-muted: #525587;
+  --t-line: #d6daf5;
+  --t-brand: #312e81;
+  --t-brand-dark: #1e1b4b;
+  --t-brand-mid: #4338ca;
+  --t-brand-soft: #e6e8fc;
+  --t-accent: #4f46e5;
+  --t-success: #0d9488;
+  --season-sidebar: linear-gradient(180deg, #151238 0%, #241f63 55%, #312e81 100%);
+  --season-hero: linear-gradient(135deg, #151238 0%, #262169 55%, #3730a3 100%);
+  --season-chart-bg: #eef0fc;
+  --season-chart-bar: #4338ca;
+  --season-rank-bg: #fef9e7;
+  --season-calendar-bg: #eef7f9;
+  --season-tutor-bg: #eceffe;
+}
+
+[data-theme="amber"] {
+  --t-page: #f5f4f0;
+  --t-card: #ffffff;
+  --t-ink: #18181b;
+  --t-muted: #52525b;
+  --t-line: #e4e4e7;
+  --t-brand: #b45309;
+  --t-brand-dark: #18181b;
+  --t-brand-mid: #d97706;
+  --t-brand-soft: #fef3c7;
+  --t-accent: #f59e0b;
+  --t-success: #0d9488;
+  --season-sidebar: linear-gradient(180deg, #0f1116 0%, #181b24 55%, #232734 100%);
+  --season-hero: linear-gradient(135deg, #111318 0%, #1f2430 55%, #373026 100%);
+  --season-chart-bg: #faf5eb;
+  --season-chart-bar: #d97706;
+  --season-rank-bg: #fef9e7;
+  --season-calendar-bg: #f4f4f5;
+  --season-tutor-bg: #fcf6ea;
+}
+
+/* Global Dark Mode Base */
+[data-mode="dark"] {
+  color-scheme: dark;
+  --t-page: #080c1a;
+  --t-card: #10172d;
+  --t-ink: #eef2ff;
+  --t-muted: #98a6cc;
+  --t-line: #1f2b4d;
+  --t-brand-dark: #e6ecff;
+  --t-brand-soft: #1a2447;
+  --season-chart-bg: #10172d;
+  --season-rank-bg: #151e3a;
+  --season-calendar-bg: #10172d;
+  --season-tutor-bg: #141d38;
+}
+
+[data-mode="dark"][data-theme="navy"] {
+  --t-brand: #4f6ef7;
+  --season-chart-bar: #6080ff;
+}
+
+[data-mode="dark"][data-theme="teal"] {
+  --t-page: #061210;
+  --t-card: #0c1f1c;
+  --t-line: #183832;
+  --t-brand: #14b8a6;
+  --t-brand-dark: #ccfbf1;
+  --t-brand-soft: #122d29;
+  --season-chart-bg: #0c1f1c;
+  --season-chart-bar: #2dd4bf;
+  --season-rank-bg: #102824;
+  --season-calendar-bg: #0c1f1c;
+  --season-tutor-bg: #102925;
+}
+
+[data-mode="dark"][data-theme="maroon"] {
+  --t-page: #14090b;
+  --t-card: #211013;
+  --t-line: #3d1d22;
+  --t-brand: #e11d48;
+  --t-brand-dark: #ffe4e6;
+  --t-brand-soft: #36171d;
+  --season-chart-bg: #211013;
+  --season-chart-bar: #fb7185;
+  --season-rank-bg: #291418;
+  --season-calendar-bg: #211013;
+  --season-tutor-bg: #2a1519;
+}
+
+[data-mode="dark"][data-theme="forest"] {
+  --t-page: #08120c;
+  --t-card: #0f2016;
+  --t-line: #1e3b29;
+  --t-brand: #22c55e;
+  --t-brand-dark: #dcfce7;
+  --t-brand-soft: #152e1f;
+  --season-chart-bg: #0f2016;
+  --season-chart-bar: #4ade80;
+  --season-rank-bg: #14291c;
+  --season-calendar-bg: #0f2016;
+  --season-tutor-bg: #152b1d;
+}
+
+[data-mode="dark"][data-theme="indigo"] {
+  --t-page: #0a0c1f;
+  --t-card: #121636;
+  --t-line: #232a5c;
+  --t-brand: #6366f1;
+  --t-brand-dark: #e0e7ff;
+  --t-brand-soft: #1c224d;
+  --season-chart-bg: #121636;
+  --season-chart-bar: #818cf8;
+  --season-rank-bg: #171d45;
+  --season-calendar-bg: #121636;
+  --season-tutor-bg: #161d42;
+}
+
+[data-mode="dark"][data-theme="amber"] {
+  --t-page: #0d0e12;
+  --t-card: #171920;
+  --t-line: #2a2e3a;
+  --t-brand: #d97706;
+  --t-brand-dark: #fef3c7;
+  --t-brand-soft: #2b2113;
+  --season-chart-bg: #171920;
+  --season-chart-bar: #f59e0b;
+  --season-rank-bg: #1e2028;
+  --season-calendar-bg: #171920;
+  --season-tutor-bg: #1d1f26;
+}
+
+@theme inline {
+  --color-page: var(--t-page);
+  --color-card: var(--t-card);
+  --color-ink: var(--t-ink);
+  --color-muted: var(--t-muted);
+  --color-line: var(--t-line);
+  --color-brand: var(--t-brand);
+  --color-brand-dark: var(--t-brand-dark);
+  --color-brand-mid: var(--t-brand-mid);
+  --color-brand-soft: var(--t-brand-soft);
+  --color-accent: var(--t-accent);
+  --color-success: var(--t-success);
 }
 
 body {
@@ -21,6 +239,33 @@ body {
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Ensure legacy pages with hardcoded light classes adapt smoothly in Dark Mode */
+[data-mode="dark"] .bg-white {
+  background-color: var(--t-card);
+  color: var(--t-ink);
+}
+[data-mode="dark"] .text-\[\#000047\] {
+  color: var(--t-brand-dark);
+}
+[data-mode="dark"] .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+}
+[data-mode="dark"] .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14);
+  color: #a7f3d0;
+}
+[data-mode="dark"] .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.14);
+  color: #fecaca;
+}
+[data-mode="dark"] input,
+[data-mode="dark"] select,
+[data-mode="dark"] textarea {
+  color: var(--t-ink);
 }
 
 /* Formatting for AI-written Markdown */
@@ -44,8 +289,8 @@ body {
   font-size: 0.85em;
 }
 .md pre {
-  background: #000047;
-  color: #f2f5fb;
+  background: #060d26;
+  color: #eef2f9;
   padding: 0.85rem 1rem;
   border-radius: 0.75rem;
   overflow-x: auto;
@@ -55,4 +300,14 @@ body {
   background: transparent;
   color: inherit;
   padding: 0;
+}
+
+@keyframes voiceWave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+.voice-bar {
+  transform-origin: bottom;
+  animation: voiceWave 0.65s ease-in-out infinite;
 }

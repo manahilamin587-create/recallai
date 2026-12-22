@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from app.auth import get_current_user
 from app.routers.chat import ai_usage, build_style_instruction
 from app.routers.documents import get_plan, own_document
+from app.security import require_owned_row
 from app.services.ai import AIUnavailable, generate_answer
 from app.supabase_client import supabase
 
@@ -158,8 +159,6 @@ def list_summaries(doc_id: str, user=Depends(get_current_user)):
 
 @router.delete("/summaries/{summary_id}")
 def delete_summary(summary_id: str, user=Depends(get_current_user)):
-    try:
-        supabase.table("summaries").delete().eq("id", summary_id).eq("user_id", user["id"]).execute()
-    except Exception:
-        raise HTTPException(status_code=404, detail="Saved item not found.")
-    return {"deleted": summary_id}
+    row = require_owned_row("summaries", summary_id, user["id"], "Saved item")
+    supabase.table("summaries").delete().eq("id", row["id"]).eq("user_id", user["id"]).execute()
+    return {"deleted": row["id"]}

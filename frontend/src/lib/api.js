@@ -1,6 +1,9 @@
+import { safeExternalUrl } from './safeUrl'
 import { supabase } from './supabase'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
+const RAW_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
+const API_URL = (safeExternalUrl(RAW_API_URL) || 'http://localhost:3000').replace(/\/$/, '')
+const REQUEST_TIMEOUT_MS = 90_000
 
 async function getAccessToken(forceRefresh = false) {
   let existingToken = null
@@ -30,13 +33,29 @@ async function getAccessToken(forceRefresh = false) {
 }
 
 async function safeFetch(url, options) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
-    return await fetch(url, options)
-  } catch {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('The request timed out. Please try again.')
+    }
     throw new Error(
       'Could not connect to the RecallAI backend (port 3000). Check your internet connection and make sure the backend server is running.'
     )
+  } finally {
+    clearTimeout(timer)
   }
+}
+
+async function publicRequest(path, payload) {
+  const response = await safeFetch(`${API_URL}${path}`, json('POST', payload))
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error(typeof body.detail === 'string' ? body.detail : 'Request failed.')
+  }
+  return body
 }
 
 async function request(path, options = {}) {
@@ -77,6 +96,9 @@ const json = (method, payload) => ({
 })
 
 export const api = {
+  authLogin: (email, password) => publicRequest('/api/auth/login', { email, password }),
+  authResetPassword: (email, redirectTo) =>
+    publicRequest('/api/auth/reset-password', { email, redirect_to: redirectTo }),
   me: () => request('/api/me'),
   usage: () => request('/api/usage'),
   listDocuments: () => request('/api/documents'),
@@ -154,7 +176,11 @@ export const api = {
   recommendInternships: (payload) =>
     request('/api/opportunities/internships', json('POST', payload)),
   prepareOpportunity: (payload) => request('/api/opportunities/prepare', json('POST', payload)),
+  topicSubtopics: (payload) => request('/api/opportunities/topic-subtopics', json('POST', payload)),
+  subtopicDetail: (payload) => request('/api/opportunities/subtopic-detail', json('POST', payload)),
   deleteSavedOpportunity: (id) => request(`/api/opportunities/saved/${id}`, { method: 'DELETE' }),
   listPlans: () => request('/api/plans'),
+  listInvoices: () => request('/api/plans/invoices'),
   changePlan: (plan) => request('/api/plan', json('POST', { plan })),
+  checkoutPlan: (payload) => request('/api/plans/checkout', json('POST', payload)),
 }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import ReactMarkdown from 'react-markdown'
 import AppShell from '../components/AppShell.jsx'
+import SafeMarkdown from '../components/SafeMarkdown.jsx'
 import VisualCard from '../components/VisualCard.jsx'
 import { api } from '../lib/api'
+import { safeExternalUrl } from '../lib/safeUrl'
 
 const KINDS = [
   ['summary', 'Summary'],
@@ -175,9 +176,9 @@ export default function DocumentView() {
                 ? `${total} one-minute ${total === 1 ? 'segment' : 'segments'}`
                 : `${total} pages`}
             </span>
-            {isVideo && data.document.source_url && (
+            {isVideo && safeExternalUrl(data.document.source_url) && (
               <a
-                href={data.document.source_url}
+                href={safeExternalUrl(data.document.source_url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-sm font-semibold text-brand hover:underline"
@@ -335,7 +336,7 @@ export default function DocumentView() {
                       </p>
                     )}
                     <div dir="auto" className="md mt-3 text-sm">
-                      <ReactMarkdown>{s.content}</ReactMarkdown>
+                      <SafeMarkdown>{s.content}</SafeMarkdown>
                     </div>
                   </div>
                 ))}

@@ -27,4 +27,5 @@ def get_current_user(authorization: str = Header(default="")):
             raise HTTPException(status_code=401, detail="Invalid or expired token.")
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid or expired token.")
-    return {"id": user.id, "email": user.email}
+    role = (getattr(user, "app_metadata", None) or {}).get("role") or "student"
+    return {"id": user.id, "email": user.email, "role": role}

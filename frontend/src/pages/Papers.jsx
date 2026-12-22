@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import ReactMarkdown from 'react-markdown'
 import AppShell from '../components/AppShell.jsx'
+import SafeMarkdown from '../components/SafeMarkdown.jsx'
 import { api } from '../lib/api'
 import { isSpeechSynthesisSupported, speakText, stopSpeaking } from '../lib/speech'
 
@@ -1004,7 +1004,7 @@ export default function Papers() {
                         </div>
 
                         <div dir="auto" className="md mt-3 text-sm font-semibold text-ink">
-                          <ReactMarkdown>{q.question}</ReactMarkdown>
+                          <SafeMarkdown>{q.question}</SafeMarkdown>
                         </div>
 
                         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -1051,7 +1051,7 @@ export default function Papers() {
                               )}
                             </div>
                             <div dir="auto" className="md mt-2 text-sm text-ink">
-                              <ReactMarkdown>{q.model_solution}</ReactMarkdown>
+                              <SafeMarkdown>{q.model_solution}</SafeMarkdown>
                             </div>
                             {q.key_points?.length > 0 && (
                               <div className="mt-3 border-t border-emerald-200 pt-3">
@@ -1170,7 +1170,7 @@ export default function Papers() {
                     </div>
                   </div>
                   <div dir="auto" className="md mt-4 text-sm">
-                    <ReactMarkdown>{content.priority_notes}</ReactMarkdown>
+                    <SafeMarkdown>{content.priority_notes}</SafeMarkdown>
                   </div>
                 </div>
               ) : (
@@ -1245,7 +1245,7 @@ export default function Papers() {
                             ✨ General AI with examples
                           </span>
                           <div dir="auto" className="md mt-2 text-sm">
-                            <ReactMarkdown>{m.text}</ReactMarkdown>
+                            <SafeMarkdown>{m.text}</SafeMarkdown>
                           </div>
                           {speechSynthSupported && (
                             <button

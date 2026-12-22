@@ -14,6 +14,7 @@ from app.config import PLAN_LIMITS
 from app.routers.chat import ai_usage, build_style_instruction
 from app.routers.documents import get_plan, own_document
 from app.routers.quizzes import clean_questions, parse_json
+from app.security import read_limited_upload, require_owned_row, sanitize_filename, verify_magic_bytes
 from app.services.ai import AIUnavailable, generate_answer, generate_json, generate_vision_json
 from app.services.indexing import index_document
 from app.supabase_client import supabase
@@ -23,6 +24,8 @@ router = APIRouter(prefix="/api", tags=["past-papers"])
 MAX_CONTEXT_CHARS = 60_000
 MAX_PACK_ITEMS = 30
 MAX_PACK_TOTAL_BYTES = 40 * 1024 * 1024  # 40 MB safety cap
+MAX_ZIP_MEMBERS = 60
+MAX_ZIP_MEMBER_BYTES = 15 * 1024 * 1024
 VISION_BATCH_SIZE = 5
 
 IMAGE_MIME_BY_EXT = {
@@ -154,19 +157,7 @@ def _check_ai_limit(user_id: str, needed: int = 1) -> tuple[str, dict]:
 
 
 def _own_analysis(analysis_id: str, user_id: str) -> dict:
-    try:
-        result = (
-            supabase.table("paper_analyses")
-            .select("*")
-            .eq("id", analysis_id)
-            .eq("user_id", user_id)
-            .execute()
-        )
-    except Exception:
-        raise HTTPException(status_code=404, detail="Past-paper analysis not found.")
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Past-paper analysis not found.")
-    return result.data[0]
+    return require_owned_row("paper_analyses", analysis_id, user_id, "Past-paper analysis")
 
 
 def clean_paper_questions(items) -> list[dict]:
@@ -360,11 +351,13 @@ def _collect_pack_items(files: list[UploadFile]):
 
     def add_single_file(name: str, raw_bytes: bytes):
         nonlocal total_bytes
-        base = os.path.basename(name)
+        base = sanitize_filename(name, "")
         if not base or base.startswith(".") or "__MACOSX" in name:
             return
         ext = os.path.splitext(base)[1].lower()
         if ext in IMAGE_MIME_BY_EXT:
+            if not verify_magic_bytes(raw_bytes, ext):
+                return
             if len(items) >= MAX_PACK_ITEMS:
                 return
             total_bytes += len(raw_bytes)
@@ -383,6 +376,8 @@ def _collect_pack_items(files: list[UploadFile]):
             )
             files_processed.append(base)
         elif ext == ".pdf":
+            if not verify_magic_bytes(raw_bytes, ".pdf"):
+                return
             total_bytes += len(raw_bytes)
             if total_bytes > MAX_PACK_TOTAL_BYTES:
                 raise HTTPException(
@@ -392,9 +387,13 @@ def _collect_pack_items(files: list[UploadFile]):
             add_pdf(base, raw_bytes)
             files_processed.append(base)
 
-    for upload in files:
-        fname = upload.filename or "file"
-        raw = upload.file.read()
+    for upload in files[:MAX_ZIP_MEMBERS]:
+        fname = sanitize_filename(upload.filename or "file")
+        raw = read_limited_upload(
+            upload.file,
+            MAX_PACK_TOTAL_BYTES,
+            "Uploaded files exceed the 40 MB limit. Please upload a smaller batch.",
+        )
         if not raw:
             continue
         ext = os.path.splitext(fname)[1].lower()
@@ -407,13 +406,18 @@ def _collect_pack_items(files: list[UploadFile]):
                 members = sorted(
                     [m for m in zf.infolist() if not m.is_dir()],
                     key=lambda m: m.filename.lower(),
-                )
+                )[:MAX_ZIP_MEMBERS]
                 for member in members:
                     if len(items) >= MAX_PACK_ITEMS:
                         break
-                    if member.file_size > 15 * 1024 * 1024:
+                    # Read bounded stream to prevent spoofed ZIP header decompression bombs
+                    try:
+                        with zf.open(member) as mf:
+                            inner_bytes = mf.read(MAX_ZIP_MEMBER_BYTES + 1)
+                    except RuntimeError:
                         continue
-                    inner_bytes = zf.read(member.filename)
+                    if len(inner_bytes) > MAX_ZIP_MEMBER_BYTES:
+                        continue
                     add_single_file(member.filename, inner_bytes)
         else:
             add_single_file(fname, raw)

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from app.auth import get_current_user
 from app.routers.chat import ai_usage
 from app.routers.documents import get_plan, own_document
+from app.security import require_owned_row
 from app.services.ai import AIUnavailable, generate_json
 from app.supabase_client import supabase
 
@@ -114,15 +115,7 @@ def is_correct(qtype: str, given: str, correct: str) -> bool:
 
 
 def own_quiz(quiz_id: str, user_id: str) -> dict:
-    try:
-        result = (
-            supabase.table("quizzes").select("*").eq("id", quiz_id).eq("user_id", user_id).execute()
-        )
-    except Exception:
-        raise HTTPException(status_code=404, detail="Quiz not found.")
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Quiz not found.")
-    return result.data[0]
+    return require_owned_row("quizzes", quiz_id, user_id, "Quiz")
 
 
 @router.post("/documents/{doc_id}/quizzes", status_code=201)

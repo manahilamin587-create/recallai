@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import AuthShell from '../components/AuthShell.jsx'
+import { isValidEmail, validatePasswordStrength } from '../security/clientSecurity'
 
 const inputClass =
   'w-full rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20'
@@ -21,7 +22,9 @@ export default function Register() {
     e.preventDefault()
     setError('')
     setMessage('')
-    if (password.length < 8) return setError('Password must be at least 8 characters.')
+    if (!isValidEmail(email)) return setError('Please enter a valid email address.')
+    const pwCheck = validatePasswordStrength(password)
+    if (!pwCheck.ok) return setError(pwCheck.message)
     if (password !== confirm) return setError('Passwords do not match.')
     setBusy(true)
     let result = { data: null, error: null }

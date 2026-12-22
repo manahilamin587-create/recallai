@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import AppShell from '../components/AppShell.jsx'
 import { useVoice } from '../context/VoiceContext.jsx'
 import { api } from '../lib/api'
+import { safeExternalUrl } from '../lib/safeUrl'
 import {
   getSortedVoices,
   getSpeechRecognition,
@@ -35,12 +36,14 @@ function pageText(source) {
 
 function watchAtUrl(source) {
   if (source.source_type !== 'youtube' || !source.source_url) return null
+  const baseUrl = safeExternalUrl(source.source_url)
+  if (!baseUrl) return null
   const seconds =
     typeof source.start_seconds === 'number'
       ? source.start_seconds
       : Math.max(0, (source.page_start - 1) * 60)
-  const sep = source.source_url.includes('?') ? '&' : '?'
-  return `${source.source_url}${sep}t=${seconds}s`
+  const sep = baseUrl.includes('?') ? '&' : '?'
+  return `${baseUrl}${sep}t=${seconds}s`
 }
 
 // Show **bold** text from the AI as bold
@@ -153,16 +156,17 @@ export default function Chat() {
     questionRef.current = question
   }, [question])
 
+  const registerDictationTarget = voice?.registerDictationTarget
   useEffect(() => {
-    if (!voice?.registerDictationTarget) return
-    return voice.registerDictationTarget({
+    if (!registerDictationTarget) return
+    return registerDictationTarget({
       getText: () => questionRef.current,
       setText: (val) => setQuestion(val),
       focusInput: () => inputRef.current?.focus(),
       submit: (val) => sendQuestion(val),
       setLanguage: (lang) => setLanguage(lang),
     })
-  }, [voice])
+  }, [registerDictationTarget])
 
   useEffect(() => {
     conversationIdRef.current = conversationId
@@ -629,10 +633,16 @@ export default function Chat() {
                 </div>
               </div>
               {voice?.enabled && (
-                <span className="text-xs font-bold text-brand">
+                <span className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
+                  </span>
                   {voice.mode === 'dictation'
-                    ? '✍️ Voice typing... say "send" to ask'
-                    : '🎙️ Say "start typing" to dictate'}
+                    ? voice.speaking
+                      ? 'Listening & typing... say "send" to ask'
+                      : 'Voice typing ON... say "send" to ask'
+                    : 'Say "start typing" to dictate'}
                 </span>
               )}
             </div>
@@ -655,16 +665,28 @@ export default function Chat() {
               {speechRecSupported && (
                 <button
                   type="button"
-                  onClick={listening ? stopListening : startListening}
+                  onClick={() => {
+                    if (voice?.enabled) {
+                      voice.setDictationMode(voice.mode !== 'dictation')
+                    } else if (listening) {
+                      stopListening()
+                    } else {
+                      startListening()
+                    }
+                  }}
                   disabled={loading || selected.length === 0 || limitReached}
-                  title={listening ? 'Stop listening' : 'Speak your question'}
+                  title={
+                    listening || (voice?.enabled && voice?.mode === 'dictation')
+                      ? 'Stop typing'
+                      : 'Speak your question'
+                  }
                   className={`rounded-xl border px-4 py-3 text-sm font-semibold transition disabled:opacity-50 ${
-                    listening
+                    listening || (voice?.enabled && voice?.mode === 'dictation')
                       ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
                       : 'border-line bg-white text-ink hover:bg-brand-soft'
                   }`}
                 >
-                  {listening ? '⏹ Stop' : '🎤'}
+                  {listening || (voice?.enabled && voice?.mode === 'dictation') ? '⏹ Stop' : '🎤'}
                 </button>
               )}
               <button

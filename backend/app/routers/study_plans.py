@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import get_current_user
+from app.security import require_owned_row
 from app.services.planner import build_study_tasks
 from app.supabase_client import supabase
 
@@ -25,35 +26,11 @@ class UpdateTaskRequest(BaseModel):
 
 
 def _own_plan(plan_id: str, user_id: str) -> dict:
-    try:
-        res = (
-            supabase.table("study_plans")
-            .select("*")
-            .eq("id", plan_id)
-            .eq("user_id", user_id)
-            .execute()
-        )
-    except Exception:
-        raise HTTPException(status_code=404, detail="Study plan not found.")
-    if not res.data:
-        raise HTTPException(status_code=404, detail="Study plan not found.")
-    return res.data[0]
+    return require_owned_row("study_plans", plan_id, user_id, "Study plan")
 
 
 def _own_task(task_id: str, user_id: str) -> dict:
-    try:
-        res = (
-            supabase.table("study_tasks")
-            .select("*")
-            .eq("id", task_id)
-            .eq("user_id", user_id)
-            .execute()
-        )
-    except Exception:
-        raise HTTPException(status_code=404, detail="Study task not found.")
-    if not res.data:
-        raise HTTPException(status_code=404, detail="Study task not found.")
-    return res.data[0]
+    return require_owned_row("study_tasks", task_id, user_id, "Study task")
 
 
 @router.post("/study-plans", status_code=201)

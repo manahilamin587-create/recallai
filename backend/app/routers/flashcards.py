@@ -8,6 +8,7 @@ from app.auth import get_current_user
 from app.routers.chat import ai_usage, build_style_instruction
 from app.routers.documents import get_plan, own_document
 from app.routers.quizzes import parse_json
+from app.security import require_owned_row
 from app.services.ai import AIUnavailable, generate_json
 from app.services.spaced import next_review
 from app.supabase_client import supabase
@@ -53,27 +54,11 @@ class CardReview(BaseModel):
 
 
 def own_set(set_id: str, user_id: str) -> dict:
-    try:
-        result = (
-            supabase.table("flashcard_sets").select("*").eq("id", set_id).eq("user_id", user_id).execute()
-        )
-    except Exception:
-        raise HTTPException(status_code=404, detail="Flashcard set not found.")
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Flashcard set not found.")
-    return result.data[0]
+    return require_owned_row("flashcard_sets", set_id, user_id, "Flashcard set")
 
 
 def own_card(card_id: str, user_id: str) -> dict:
-    try:
-        result = (
-            supabase.table("flashcards").select("*").eq("id", card_id).eq("user_id", user_id).execute()
-        )
-    except Exception:
-        raise HTTPException(status_code=404, detail="Flashcard not found.")
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Flashcard not found.")
-    return result.data[0]
+    return require_owned_row("flashcards", card_id, user_id, "Flashcard")
 
 
 @router.post("/documents/{doc_id}/flashcards", status_code=201)

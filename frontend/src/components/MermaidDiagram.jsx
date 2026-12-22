@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import mermaid from 'mermaid'
+import { sanitizeSvg } from '../lib/safeUrl'
 
 let initialized = false
 
@@ -10,10 +11,10 @@ function ensureMermaidInit() {
     securityLevel: 'strict',
     theme: 'base',
     themeVariables: {
-      primaryColor: '#eaeefe',
-      primaryTextColor: '#0a1033',
-      primaryBorderColor: '#000075',
-      lineColor: '#000075',
+      primaryColor: '#e3e9f7',
+      primaryTextColor: '#060d26',
+      primaryBorderColor: '#081448',
+      lineColor: '#081448',
       secondaryColor: '#fff4d6',
       tertiaryColor: '#e6f7f5',
       fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
@@ -44,7 +45,7 @@ export default function MermaidDiagram({ code, title = 'diagram', onRegenerate, 
       .render(id, code)
       .then((res) => {
         if (!cancelled) {
-          setSvg(res.svg || '')
+          setSvg(sanitizeSvg(res.svg || ''))
           setRenderError(false)
         }
       })

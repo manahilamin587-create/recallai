@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
 import MermaidDiagram from './MermaidDiagram.jsx'
+import SafeMarkdown from './SafeMarkdown.jsx'
 import { isSpeechSynthesisSupported, speakText, stopSpeaking } from '../lib/speech'
 
 const KIND_META = {
@@ -201,7 +201,7 @@ export default function VisualCard({
         <div className="mt-5 rounded-2xl border border-line bg-brand-soft/60 p-4">
           <p className="text-xs font-bold uppercase tracking-wide text-brand">Big Picture</p>
           <div dir="auto" className="md mt-1 text-sm text-ink">
-            <ReactMarkdown>{diagram.explanation}</ReactMarkdown>
+            <SafeMarkdown>{diagram.explanation}</SafeMarkdown>
           </div>
         </div>
       )}

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   VOICE_COMMANDS_HINT,
@@ -27,16 +27,25 @@ export function VoiceProvider({ children }) {
   const [enabled, setEnabled] = useState(false)
   const [mode, setMode] = useState('command') // 'command' | 'dictation'
   const [voiceLang, setVoiceLang] = useState('en-US')
-  const [feedback, setFeedback] = useState(null) // { kind: 'info'|'success'|'warn', text: string }
+  const [feedback, setFeedback] = useState(null)
+  const [speaking, setSpeaking] = useState(false)
+  const [liveTranscript, setLiveTranscript] = useState('')
 
   const enabledRef = useRef(false)
   const modeRef = useRef('command')
   const langRef = useRef('en-US')
   const recognitionRef = useRef(null)
+  const activeLangRef = useRef('en-US')
   const restartTimerRef = useRef(null)
+  const speakingTimerRef = useRef(null)
   const dictationTargetRef = useRef(null)
   const pendingDictationRef = useRef(false)
   const baseTextRef = useRef('')
+  const pathnameRef = useRef(location.pathname)
+
+  useEffect(() => {
+    pathnameRef.current = location.pathname
+  }, [location.pathname])
 
   useEffect(() => {
     enabledRef.current = enabled
@@ -56,33 +65,49 @@ export function VoiceProvider({ children }) {
       pendingDictationRef.current = false
       baseTextRef.current = (target.getText?.() || '').trim()
       target.focusInput?.()
-      setMode('dictation')
       modeRef.current = 'dictation'
+      setMode('dictation')
       setFeedback({
-        kind: 'info',
-        text: 'Dictation active — speak your question, then say "send" (or "stop typing").',
+        kind: 'success',
+        text: 'Typing mode ON — speak your question, then say "send" (or "stop typing").',
       })
     }
     return () => {
       if (dictationTargetRef.current === target) {
         dictationTargetRef.current = null
         if (modeRef.current === 'dictation') {
-          setMode('command')
           modeRef.current = 'command'
+          setMode('command')
         }
       }
     }
   }, [])
 
+  const pulseSpeaking = useCallback((transcript = '') => {
+    setSpeaking(true)
+    if (transcript) setLiveTranscript(transcript)
+    if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current)
+    speakingTimerRef.current = setTimeout(() => {
+      setSpeaking(false)
+      setLiveTranscript('')
+    }, 950)
+  }, [])
+
   const stopVoice = useCallback(() => {
     enabledRef.current = false
     setEnabled(false)
+    setSpeaking(false)
+    setLiveTranscript('')
     modeRef.current = 'command'
     setMode('command')
     pendingDictationRef.current = false
     if (restartTimerRef.current) {
       clearTimeout(restartTimerRef.current)
       restartTimerRef.current = null
+    }
+    if (speakingTimerRef.current) {
+      clearTimeout(speakingTimerRef.current)
+      speakingTimerRef.current = null
     }
     try {
       recognitionRef.current?.abort?.()
@@ -102,30 +127,50 @@ export function VoiceProvider({ children }) {
       restartTimerRef.current = null
     }
 
+    const desiredLang = modeRef.current === 'dictation' ? langRef.current : 'en-US'
     const recognition = new Recognition()
-    recognition.lang = modeRef.current === 'dictation' ? langRef.current : 'en-US'
-    recognition.continuous = false
+    recognition.lang = desiredLang
+    recognition.continuous = true
     recognition.interimResults = true
     recognitionRef.current = recognition
+    activeLangRef.current = desiredLang
+
+    let lastFinalIdx = -1
+
+    recognition.onspeechstart = () => {
+      pulseSpeaking()
+    }
+
+    recognition.onspeechend = () => {
+      setSpeaking(false)
+    }
 
     recognition.onresult = (event) => {
       let finalChunk = ''
       let interimChunk = ''
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const piece = event.results[i][0]?.transcript || ''
-        if (event.results[i].isFinal) {
-          finalChunk += `${piece} `
+
+      for (let i = 0; i < event.results.length; i += 1) {
+        const res = event.results[i]
+        const piece = res[0]?.transcript || ''
+        if (res.isFinal) {
+          if (i > lastFinalIdx) {
+            finalChunk += `${piece} `
+            lastFinalIdx = i
+          }
         } else {
           interimChunk += `${piece} `
         }
       }
 
-      const live = `${finalChunk}${interimChunk}`.replace(/\s+/g, ' ').trim()
+      const interimText = interimChunk.replace(/\s+/g, ' ').trim()
       const finalText = finalChunk.replace(/\s+/g, ' ').trim()
+      if (interimText || finalText) {
+        pulseSpeaking(interimText || finalText)
+      }
 
-      // Live typing preview while in dictation mode
-      if (modeRef.current === 'dictation' && dictationTargetRef.current && live && !finalText) {
-        const preview = [baseTextRef.current, live].filter(Boolean).join(' ').trim()
+      // Live typing preview while speaking in dictation mode
+      if (modeRef.current === 'dictation' && dictationTargetRef.current && interimText && !finalText) {
+        const preview = [baseTextRef.current, interimText].filter(Boolean).join(' ').trim()
         dictationTargetRef.current.setText(preview)
         return
       }
@@ -193,15 +238,24 @@ export function VoiceProvider({ children }) {
       }
 
       // Command mode handling
-      if (START_TYPING_RE.test(finalText)) {
+      const startMatch = START_TYPING_RE.exec(finalText)
+      if (startMatch) {
+        const trailingSpeech = finalText.slice(startMatch.index + startMatch[0].length).trim()
         if (dictationTargetRef.current) {
-          baseTextRef.current = (dictationTargetRef.current.getText?.() || '').trim()
+          const existing = (dictationTargetRef.current.getText?.() || '').trim()
+          const nextCombined = [existing, trailingSpeech].filter(Boolean).join(' ').trim()
+          baseTextRef.current = nextCombined
+          if (trailingSpeech) {
+            dictationTargetRef.current.setText(nextCombined)
+          }
           dictationTargetRef.current.focusInput?.()
           modeRef.current = 'dictation'
           setMode('dictation')
           setFeedback({
             kind: 'success',
-            text: 'Typing mode ON — speak your question, then say "send".',
+            text: trailingSpeech
+              ? `Typing mode ON — typed "${trailingSpeech}". Keep speaking, then say "send".`
+              : 'Typing mode ON — speak your question, then say "send".',
           })
         } else {
           pendingDictationRef.current = true
@@ -232,7 +286,7 @@ export function VoiceProvider({ children }) {
           kind: 'success',
           text: `Heard "${finalText}" → ${nav.label}. Still listening (say "start typing" or another page).`,
         })
-        if (location.pathname !== nav.path) {
+        if (pathnameRef.current !== nav.path) {
           navigate(nav.path)
         }
         return
@@ -249,17 +303,16 @@ export function VoiceProvider({ children }) {
         const msg = speechErrorMessage(event.error)
         stopVoice()
         setFeedback({ kind: 'warn', text: msg })
-        return
       }
-      // For no-speech / aborted / network hiccup while enabled, onend will auto-restart gently
     }
 
     recognition.onend = () => {
       recognitionRef.current = null
+      setSpeaking(false)
       if (enabledRef.current) {
         restartTimerRef.current = setTimeout(() => {
           startRecognitionCycle()
-        }, 250)
+        }, 180)
       }
     }
 
@@ -268,9 +321,9 @@ export function VoiceProvider({ children }) {
     } catch {
       restartTimerRef.current = setTimeout(() => {
         if (enabledRef.current) startRecognitionCycle()
-      }, 600)
+      }, 450)
     }
-  }, [location.pathname, navigate, stopVoice])
+  }, [navigate, pulseSpeaking, stopVoice])
 
   const startVoice = useCallback(() => {
     if (!supported) return
@@ -281,7 +334,7 @@ export function VoiceProvider({ children }) {
     setMode('command')
     setFeedback({
       kind: 'info',
-      text: `Hands-free Voice ON — say a page (e.g. "library", "ask ai", "general ai", "past papers"), "start typing", or "stop voice".`,
+      text: 'Hands-free Voice ON — say a page (e.g. "general ai", "library", "past papers"), "start typing", or "stop voice".',
     })
     startRecognitionCycle()
   }, [supported, startRecognitionCycle])
@@ -291,13 +344,37 @@ export function VoiceProvider({ children }) {
     else startVoice()
   }, [startVoice, stopVoice])
 
-  // Restart cycle immediately if mode or language switches while voice is enabled
+  const setDictationMode = useCallback(
+    (active) => {
+      if (!enabledRef.current && active) {
+        startVoice()
+      }
+      if (active && dictationTargetRef.current) {
+        baseTextRef.current = (dictationTargetRef.current.getText?.() || '').trim()
+        dictationTargetRef.current.focusInput?.()
+      }
+      modeRef.current = active ? 'dictation' : 'command'
+      setMode(modeRef.current)
+      if (active) {
+        setFeedback({
+          kind: 'success',
+          text: 'Typing mode ON — speak your question, then say "send" (or "stop typing").',
+        })
+      }
+    },
+    [startVoice]
+  )
+
+  // Only restart recognition when the active mic language actually needs to change (e.g. en-US <-> ur-PK)
   useEffect(() => {
     if (!enabledRef.current || !recognitionRef.current) return
-    try {
-      recognitionRef.current.stop()
-    } catch {
-      // Ignore
+    const desiredLang = mode === 'dictation' ? voiceLang : 'en-US'
+    if (activeLangRef.current !== desiredLang) {
+      try {
+        recognitionRef.current.stop()
+      } catch {
+        // Ignore
+      }
     }
   }, [mode, voiceLang])
 
@@ -305,6 +382,7 @@ export function VoiceProvider({ children }) {
     return () => {
       enabledRef.current = false
       if (restartTimerRef.current) clearTimeout(restartTimerRef.current)
+      if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current)
       try {
         recognitionRef.current?.abort?.()
       } catch {
@@ -313,34 +391,43 @@ export function VoiceProvider({ children }) {
     }
   }, [])
 
-  return (
-    <VoiceContext.Provider
-      value={{
-        supported,
-        enabled,
-        mode,
-        voiceLang,
-        setVoiceLang,
-        feedback,
-        clearFeedback: () => setFeedback(null),
-        startVoice,
-        stopVoice,
-        toggleVoice,
-        registerDictationTarget,
-        setDictationMode: (active) => {
-          if (!enabledRef.current && active) startVoice()
-          if (active && dictationTargetRef.current) {
-            baseTextRef.current = (dictationTargetRef.current.getText?.() || '').trim()
-            dictationTargetRef.current.focusInput?.()
-          }
-          modeRef.current = active ? 'dictation' : 'command'
-          setMode(modeRef.current)
-        },
-      }}
-    >
-      {children}
-    </VoiceContext.Provider>
+  const clearFeedback = useCallback(() => setFeedback(null), [])
+
+  const value = useMemo(
+    () => ({
+      supported,
+      enabled,
+      mode,
+      speaking,
+      liveTranscript,
+      voiceLang,
+      setVoiceLang,
+      feedback,
+      clearFeedback,
+      startVoice,
+      stopVoice,
+      toggleVoice,
+      registerDictationTarget,
+      setDictationMode,
+    }),
+    [
+      supported,
+      enabled,
+      mode,
+      speaking,
+      liveTranscript,
+      voiceLang,
+      feedback,
+      clearFeedback,
+      startVoice,
+      stopVoice,
+      toggleVoice,
+      registerDictationTarget,
+      setDictationMode,
+    ]
   )
+
+  return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>
 }
 
 export const useVoice = () => useContext(VoiceContext)
